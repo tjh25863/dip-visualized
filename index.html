@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>图解数字图像处理 · 交互式教材</title>
+    <link rel="stylesheet" href="vendor/katex.min.css" />
+    <link rel="stylesheet" href="css/book.css" />
+    <link rel="icon" href="assets/logo.svg" />
+  </head>
+  <body>
+    <aside id="side">
+      <a class="brand" href="#start"
+        ><img src="assets/logo.svg" width="40" height="40" alt="" /><span
+          >数字图像处理<small>交互式图解教材</small></span
+        ></a
+      >
+      <button id="search" class="search"><i data-icon="search"></i>搜索章节与实验<kbd>/</kbd></button>
+      <div class="sidebtns">
+        <button id="dict" class="search"><i data-icon="book"></i>术语词典</button>
+        <button id="formulas" class="search"><i data-icon="sigma"></i>公式速查</button>
+      </div>
+      <div class="progressbox" id="progressbox" title="在各节标题旁点击「标为已懂」即可记录学习进度">
+        <div class="progrow"><span>学习进度</span><b id="progtext">0 / 30</b></div>
+        <div class="progbar"><i id="progfill"></i></div>
+      </div>
+      <nav id="toc" aria-label="全书目录"></nav>
+    </aside>
+    <div id="shade"></div>
+    <div class="page">
+      <header>
+        <button id="menu" aria-label="切换目录" title="切换目录"><i data-icon="menu"></i></button
+        ><span id="crumb">全书导读</span>
+        <div class="spacer"></div>
+        <button id="gallery"><i data-icon="image"></i><span id="using">示例图库</span></button>
+        <button id="print" title="打印教材" aria-label="打印教材"><i data-icon="print"></i></button>
+        <button id="options" aria-label="阅读设置" title="阅读设置"><i data-icon="settings"></i></button>
+      </header>
+      <main>
+        <section id="start">
+          <div class="eyebrow">DIGITAL IMAGE PROCESSING</div>
+          <h1>图解数字图像处理</h1>
+          <p class="intro">从像素与分辨率出发，直观看懂空域增强、图像分割、特征提取、频域变换、图像复原与卷积神经网络。</p>
+          <p class="readguide">
+            每节先通过「分步讲解」跟着蓝色高亮一步步看清原理，再切到「自由实验」换图调参。带虚线的术语可直接点击查看课件定义。
+          </p>
+          <p class="starlegend" aria-label="重要程度说明">
+            <span><b class="stars s3">★★★</b> 核心重点</span>
+            <span><b class="stars s2">★★</b> 重要掌握</span>
+            <span><b class="stars s1">★</b> 直观拓展</span>
+          </p>
+          <div id="hero"></div>
+          <div class="jump">
+            <a href="#c1">开始阅读 <i data-icon="next"></i></a
+            ><a href="#s6-1">深入了解傅里叶变换 <i data-icon="diagonal"></i></a>
+          </div>
+        </section>
+        <div id="chapters"></div>
+        <footer><a href="#start">返回全书导读 ↑</a>图解数字图像处理</footer>
+      </main>
+    </div>
+    <dialog id="dialog">
+      <div class="modalhead">
+        <b></b><button aria-label="关闭" id="close"><i data-icon="close"></i></button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <div id="popover" role="dialog" aria-label="术语释义" hidden></div>
+    <button id="totop" aria-label="返回顶部" title="返回顶部" hidden>↑</button>
+    <div role="status" id="toast"></div>
+    <script src="vendor/katex.min.js"></script>
+    <script src="assets/samples.js"></script>
+    <script src="js/math.js"></script>
+    <script src="js/graphics.js"></script>
+    <script src="js/book.js"></script>
+    <script src="js/basics.js"></script>
+    <script src="js/spatial.js"></script>
+    <script src="js/features.js"></script>
+    <script src="js/frequency.js"></script>
+    <script src="js/restoration.js"></script>
+    <script src="js/network.js"></script>
+    <script src="js/guide.js"></script>
+    <script src="js/gloss.js"></script>
+    <script src="js/guide-basic.js"></script>
+    <script src="js/guide-space.js"></script>
+    <script src="js/guide-feature.js"></script>
+    <script src="js/guide-wave.js"></script>
+    <script src="js/guide-net.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
