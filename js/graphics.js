@@ -7,6 +7,9 @@ const blue = '#1d4ed8',
   gray = '#5a687b',
   grid = '#d4dde8',
   pale = '#eaf1ff',
+  lemon = '#fff0cc',
+  rose = '#ffe6e3',
+  mint = '#e8f7ee',
   white = '#fff',
   sans = 'Microsoft YaHei, PingFang SC, system-ui, sans-serif',
   mono = 'Consolas, monospace',
@@ -19,8 +22,8 @@ const blue = '#1d4ed8',
       .replaceAll('"', '&quot;'),
   line = (x, y, u, v, c = ink, w = 1.2, d = '') =>
     `<path d="M${x} ${y}L${u} ${v}" fill="none" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d || 'none'}"/>`,
-  box = (x, y, w, h, fill = white, stroke = 'none', sw = 1) =>
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`,
+  box = (x, y, w, h, fill = white, stroke = 'none', sw = 1, rx = 0) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${rx ? `rx="${rx}"` : ''} fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`,
   txt = (x, y, t, c = ink, z = 15, anchor = 'middle', font = sans, extra = '') =>
     `<text x="${x}" y="${y}" fill="${c}" font-family="${font}" font-size="${z}" text-anchor="${anchor}" dominant-baseline="central" ${extra}>${esc(t)}</text>`,
   pillTxt = (x, y, t, c = ink, z = 13, anchor = 'middle', font = sans, extra = '') =>
@@ -68,11 +71,49 @@ const blue = '#1d4ed8',
       label,
     ),
   row = (...items) => `<div class="panels n${items.length}">${items.join('')}</div>`,
-  note = (...items) => `<div class="readout">${items.map((t) => `<span>${t}</span>`).join('')}</div>`,
+  note = (...items) => `<div class="readout">${items.map((t) => `<span>${typeof subHtml === 'function' ? subHtml(t) : t}</span>`).join('')}</div>`,
   gridAt = (x, y, n, m, s) =>
     repeat(n + 1, (i) => line(x + s * i, y, x + s * i, y + s * m, grid, 1)) +
     repeat(m + 1, (i) => line(x, y + s * i, x + s * n, y + s * i, grid, 1));
-function matrix(a, n, x, y, s, mark = () => false, fmt = (v) => fix(v, 2)) {
+
+// Textbook-style interactive horizontal pipeline diagram (clickable nodes via data-stage).
+function pipelineSvg(nodes, activeId = '', caption = '算法全貌') {
+  let n = nodes.length,
+    gap = 26,
+    padX = 12,
+    w = 820,
+    bw = (w - 2 * padX - (n - 1) * gap) / n,
+    bh = 62,
+    y = 14,
+    h = 92;
+  let body = nodes
+    .map((nd, i) => {
+      let x = padX + i * (bw + gap),
+        on = nd.id !== undefined && String(nd.id) === String(activeId),
+        clickable = nd.id !== undefined && nd.click !== false,
+        fill = on ? pale : nd.tint || white,
+        stroke = on ? blue : nd.stroke || '#b9c6d8',
+        sw = on ? 2 : 1.25;
+      let conn = i < n - 1 ? arrow(x + bw + 2, y + bh / 2, x + bw + gap - 2, y + bh / 2, gray, 1.4, 6) : '';
+      let tag = nd.tag ? txt(x + bw / 2, y + 11, nd.tag, on ? blue : gray, 10.5, 'middle', mono) : '';
+      let ty = nd.tag ? y + 30 : y + 23;
+      let sy = nd.tag ? y + 48 : y + 43;
+      let inner =
+        box(x, y, bw, bh, fill, stroke, sw, 4) +
+        tag +
+        txt(x + bw / 2, ty, nd.title, on ? blue : ink, min(13.5, bw / max(4, [...nd.title].length * 0.95)), 'middle', sans, 'font-weight="600"') +
+        (nd.sub ? txt(x + bw / 2, sy, nd.sub, on ? blue : gray, min(11, bw / max(6, [...nd.sub].length * 0.78)), 'middle', sans) : '');
+      return (
+        (clickable
+          ? `<g class="flownode${on ? ' active' : ''}" data-stage="${esc(nd.id)}" role="button" tabindex="0" style="cursor:pointer">${inner}</g>`
+          : `<g>${inner}</g>`) + conn
+      );
+    })
+    .join('');
+  return svg(w, h, body, caption);
+}
+
+function matrix(a, n, x, y, s, mark = () => false, fmt = (v) => (typeof v === 'number' ? fix(v, 2) : v)) {
   return a
     .map((v, i) => {
       let c = mark(i),
@@ -84,7 +125,7 @@ function matrix(a, n, x, y, s, mark = () => false, fmt = (v) => fix(v, 2)) {
           u + s / 2,
           b + s / 2,
           fmt(v, i),
-          c === true ? blue : v < 0 ? red : ink,
+          c === true ? blue : typeof v === 'number' && v < 0 ? red : ink,
           min(18, s * 0.44, (s * 1.4) / (String(fmt(v, i)).length || 1)),
           'middle',
           mono,
@@ -93,6 +134,7 @@ function matrix(a, n, x, y, s, mark = () => false, fmt = (v) => fix(v, 2)) {
     })
     .join('');
 }
+
 function plot(
   series,
   {
@@ -115,6 +157,7 @@ function plot(
     barColor = null,
     legendItems = [],
     legendAlign = 'right',
+    fillNeg = false,
   } = {},
 ) {
   let ww = w - x - 15,
@@ -127,12 +170,12 @@ function plot(
   const X = (j) => x + ww * (bars ? (j + 0.5) / n : j / (n - 1)),
     Y = (v) => y + (hh * (hig - v)) / (hig - l);
   let t = bands
-    .map(([a, b, fill, lbl]) => {
+    .map(([a, b, fill, lbl, lblColor = gray]) => {
       let x1 = X(a),
         x2 = X(b);
       return (
         box(min(x1, x2), y, abs(x2 - x1), hh, fill) +
-        (lbl ? txt((x1 + x2) / 2, y + 12, lbl, gray, 10.5) : '')
+        (lbl ? pillTxt((x1 + x2) / 2, y + 12, lbl, lblColor, 10.5) : '')
       );
     })
     .join('');
@@ -151,7 +194,15 @@ function plot(
       line(x, Y(val), w - 14, Y(val), c, 1.1, d) +
       (lbl ? pillTxt(w - 16, Y(val) - 7, lbl, c, 10.5, 'end', mono) : '');
   }
-  t += line(x, y, x, y + hh, gray, 1) + line(x, Y(clamp(0, l, hig)), w - 14, Y(clamp(0, l, hig)), gray, 1);
+  let y0 = Y(clamp(0, l, hig));
+  t += line(x, y, x, y + hh, gray, 1) + line(x, y0, w - 14, y0, gray, 1);
+  if (fillNeg && series.length && !bars) {
+    let a = series[0][0],
+      pts = [[X(0), y0]];
+    for (let i = 0; i < n; i++) pts.push([X(i), Y(min(0, a[i]))]);
+    pts.push([X(n - 1), y0]);
+    t += path(pts, 'none', 0, '#fecaca88');
+  }
   for (let [a, c = blue, d = ''] of series) {
     if (bars)
       t += a
@@ -173,16 +224,16 @@ function plot(
         'none',
         d,
       );
-    if (probe >= 0) t += dotAt(X(probe), Y(a[probe]), 4, c, white, 1);
+    if (probe >= 0 && probe < n) t += dotAt(X(probe), Y(a[probe]), 4, c, white, 1);
   }
   for (let [idx, c = green, lbl = '', d = '4 3', pos = 'top'] of vlines) {
     t +=
       line(X(idx), y, X(idx), y + hh, c, 1.4, d) +
       (lbl
-        ? pillTxt(clamp(X(idx), x + 26, w - 34), pos === 'bottom' ? y + hh - 10 : y + 9, lbl, c, 11, 'middle', mono)
+        ? pillTxt(clamp(X(idx), x + 28, w - 36), pos === 'bottom' ? y + hh - 10 : y + 10, lbl, c, 11, 'middle', mono)
         : '');
   }
-  if (probe >= 0) t += line(X(probe), y, X(probe), y + hh, blue, 1.3, '4 3');
+  if (probe >= 0 && probe < n) t += line(X(probe), y, X(probe), y + hh, blue, 1.3, '4 3');
   if (legendItems.length) {
     if (legendAlign === 'left') {
       let cur = x + 8;
@@ -190,7 +241,7 @@ function plot(
         let tw = [...lbl].reduce((s, ch) => s + (ch.charCodeAt(0) > 127 ? 11.5 : 6.5), 0);
         t += line(cur, y + 9, cur + 14, y + 9, c, 2, d);
         t += pillTxt(cur + 18, y + 9, lbl, ink, 11, 'start');
-        cur += tw + 28;
+        cur += tw + 26;
       }
     } else {
       let cur = w - 16;
@@ -199,7 +250,7 @@ function plot(
         cur -= tw;
         t += pillTxt(cur, y + 9, lbl, ink, 11, 'start');
         t += line(cur - 18, y + 9, cur - 4, y + 9, c, 2, d);
-        cur -= 26;
+        cur -= 24;
       }
     }
   }
@@ -212,6 +263,7 @@ function plot(
     t + (axis ? txt(w - 15, y + hh + 16, axis, gray, 12, 'end') : '') + (hit ? zone(hit, x, y, ww, hh) : '')
   );
 }
+
 const imgs = {},
   pics = [
     '摄影师',
@@ -332,3 +384,10 @@ function rgbBitmap(fn, x, y, w, h = w, n = N, sharp = false) {
 }
 const photo = (title, a, over = '', sharp = false, s = 220) =>
   panel(title, bitmap(a, (260 - s) / 2, 3, s, s, sqrt(a.length), sharp) + over, 260, s + 8);
+const tabHtml = (heads, rows, pick = -1, cls = 'calctab') =>
+  `<div class="scrolltable"><table class="${cls}"><thead><tr>${heads
+    .split('|')
+    .map((t) => `<th>${typeof subHtml === 'function' ? subHtml(t) : t}</th>`)
+    .join('')}</tr></thead><tbody>${rows
+    .map((r, i) => `<tr class="${i === pick ? 'lit' : ''}">${r.map((v) => `<td>${typeof subHtml === 'function' ? subHtml(v) : v}</td>`).join('')}</tr>`)
+    .join('')}</tbody></table></div>`;

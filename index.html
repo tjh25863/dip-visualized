@@ -15,13 +15,13 @@
           >数字图像处理<small>交互式图解教材</small></span
         ></a
       >
-      <button id="search" class="search"><i data-icon="search"></i>搜索章节与实验<kbd>/</kbd></button>
+      <button id="search" class="search"><i data-icon="search"></i>搜索章节与术语<kbd>/</kbd></button>
       <div class="sidebtns">
         <button id="dict" class="search"><i data-icon="book"></i>术语词典</button>
         <button id="formulas" class="search"><i data-icon="sigma"></i>公式速查</button>
       </div>
       <div class="progressbox" id="progressbox" title="在各节标题旁点击「标为已懂」即可记录学习进度">
-        <div class="progrow"><span>学习进度</span><b id="progtext">0 / 30</b></div>
+        <div class="progrow"><span>学习进度</span><b id="progtext">0 / 32</b></div>
         <div class="progbar"><i id="progfill"></i></div>
       </div>
       <nav id="toc" aria-label="全书目录"></nav>
@@ -40,9 +40,9 @@
         <section id="start">
           <div class="eyebrow">DIGITAL IMAGE PROCESSING</div>
           <h1>图解数字图像处理</h1>
-          <p class="intro">从像素与分辨率出发，直观看懂空域增强、图像分割、特征提取、频域变换、图像复原与卷积神经网络。</p>
+          <p class="intro">从像素取样、直方图变换与空域卷积出发，直观看懂边缘分割、局部特征算子、二维傅里叶频谱、频域滤波振铃、图像复原与卷积神经网络。</p>
           <p class="readguide">
-            每节先通过「分步讲解」跟着蓝色高亮一步步看清原理，再切到「自由实验」换图调参。带虚线的术语可直接点击查看课件定义。
+            全书按知识特点分为<b>现象观察</b>、<b>逐步计算</b>与<b>算法流程</b>三类：每节先讲清原理与全貌，再通过同源交互图、一键典型场景与实时因果解读建立直觉。带虚线的专业术语可直接点击查看课件定义。
           </p>
           <p class="starlegend" aria-label="重要程度说明">
             <span><b class="stars s3">★★★</b> 核心重点</span>
@@ -51,8 +51,8 @@
           </p>
           <div id="hero"></div>
           <div class="jump">
-            <a href="#c1">开始阅读 <i data-icon="next"></i></a
-            ><a href="#s6-1">深入了解傅里叶变换 <i data-icon="diagonal"></i></a>
+            <a href="#c1">从第 1 章开始阅读 <i data-icon="next"></i></a
+            ><a href="#s6-1">直接看二维傅里叶变换 <i data-icon="diagonal"></i></a>
           </div>
         </section>
         <div id="chapters"></div>
@@ -73,19 +73,13 @@
     <script src="js/math.js"></script>
     <script src="js/graphics.js"></script>
     <script src="js/book.js"></script>
-    <script src="js/basics.js"></script>
-    <script src="js/spatial.js"></script>
-    <script src="js/features.js"></script>
-    <script src="js/frequency.js"></script>
-    <script src="js/restoration.js"></script>
-    <script src="js/network.js"></script>
-    <script src="js/guide.js"></script>
+    <script src="js/ch1-2.js"></script>
+    <script src="js/ch3-4.js"></script>
+    <script src="js/ch5.js"></script>
+    <script src="js/ch6.js"></script>
+    <script src="js/ch7-8.js"></script>
+    <script src="js/ch9.js"></script>
     <script src="js/gloss.js"></script>
-    <script src="js/guide-basic.js"></script>
-    <script src="js/guide-space.js"></script>
-    <script src="js/guide-feature.js"></script>
-    <script src="js/guide-wave.js"></script>
-    <script src="js/guide-net.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>

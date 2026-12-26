@@ -1,5 +1,5 @@
 'use strict';
-// Arrays are row-major. The image coordinates (x,y) are (row,column).
+// Arrays are row-major. Image coordinates (x, y) follow course convention: x down (row), y right (col).
 const N = 128,
   PI = Math.PI,
   TAU = 2 * PI,
@@ -18,10 +18,12 @@ const seq = (n, f = (i) => i) => Array.from({ length: n }, (_, i) => f(i)),
     return [m, sqrt(mean(a.map((x) => (x - m) ** 2)))];
   },
   dot = (a, b) => sum(a.map((x, i) => x * b[i])),
+  mse = (x, y) => mean(x.map((v, i) => (v - y[i]) ** 2)),
   rng =
     (s = 8317) =>
     () =>
       (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+
 function hist(a, n = 256) {
   let h = Array(n).fill(0);
   for (let v of a) h[clamp(floor((v * n) / 256), 0, n - 1)]++;
@@ -43,7 +45,7 @@ function matching(a, b, group) {
   );
   let out = b.map(() => 0);
   map.forEach((m, k) => (out[m] += a[k] / sum(a)));
-  return { map, out, err: sum(out.map((v, i) => abs(v - b[i] / sum(b)))), s, v, bounds };
+  return { map, out, err: sum(out.map((v, i) => abs(v - b[i] / sum(b)))), s, v, bounds, non };
 }
 function otsu(h) {
   let w = 0,
@@ -67,6 +69,7 @@ const kernels = {
   均值: [1, 1, 1, 1, 1, 1, 1, 1, 1].map((x) => x / 9),
   高斯: [1, 2, 1, 2, 4, 2, 1, 2, 1].map((x) => x / 16),
   拉普拉斯: [0, 1, 0, 1, -4, 1, 0, 1, 0],
+  拉普拉斯8: [1, 1, 1, 1, -8, 1, 1, 1, 1],
   Sobel: [-1, -2, -1, 0, 0, 0, 1, 2, 1],
   Prewitt: [-1, -1, -1, 0, 0, 0, 1, 1, 1],
   锐化: [0, -1, 0, -1, 5, -1, 0, -1, 0],
@@ -173,6 +176,53 @@ const inverse = ([r, i]) => fft2(r, i, true)[0],
   filtered = (f, h) => inverse(f.map((b) => b.map((v, i) => v * h[i]))),
   low = (d, c, k, n) =>
     k === '理想' ? +(d <= c) : k === '高斯' ? exp(-0.5 * (d / c) ** 2) : 1 / (1 + (d / c) ** (2 * n));
+
+// Centered geometric shape with exact pixel width/height (centered at 63.5 on 0..127 grid).
+function rotShape(shape, angleDeg, w, h) {
+  let th = (angleDeg * PI) / 180,
+    c = cos(th),
+    s = sin(th),
+    eps = 1e-9;
+  return raster((x, y) => {
+    let dx = x - 63.5,
+      dy = y - 63.5,
+      rx = c * dx + s * dy,
+      ry = -s * dx + c * dy;
+    if (shape === '双条纹')
+      return abs(rx) <= h / 2 - eps && abs(abs(ry) - w * 0.45) <= max(1.5, w * 0.18) - eps ? 240 : 12;
+    if (shape === '十字架')
+      return (abs(rx) <= max(2, h * 0.25) - eps && abs(ry) <= w / 2 - eps) ||
+        (abs(ry) <= max(2, w * 0.25) - eps && abs(rx) <= h / 2 - eps)
+        ? 240
+        : 12;
+    return abs(rx) <= h / 2 - eps && abs(ry) <= w / 2 - eps ? 240 : 12;
+  });
+}
+
+// Measure central main-lobe half-width (first local minimum from DC) on a 1D linear amplitude slice centered at centerIdx.
+function measureMainLobe(slice, centerIdx) {
+  let dc = slice[centerIdx] || 1,
+    right = slice.length - 1 - centerIdx;
+  for (let k = 1; k < slice.length - 1 - centerIdx; k++) {
+    let cur = slice[centerIdx + k],
+      prev = slice[centerIdx + k - 1],
+      next = slice[centerIdx + k + 1];
+    if (cur <= prev && (cur <= next + 1e-9 || cur < dc * 0.015)) {
+      right = k;
+      break;
+    }
+  }
+  return { half: right, width: 2 * right };
+}
+
+// Explicit 3-layer HOG gradient angle decomposition.
+function hogAngles(gx, gy) {
+  let raw = (Math.atan2(gy, gx) * 180) / PI,
+    deg360 = ((raw % 360) + 360) % 360,
+    deg180 = deg360 % 180;
+  return { raw, deg360, deg180, mag: hypot(gx, gy) };
+}
+
 const ring = [0, 1, 2, 5, 8, 7, 6, 3],
   lbp = (a) => parseInt(ring.map((i) => +(a[i] >= a[4])).join(''), 2);
 function alphaTrim(values, d) {

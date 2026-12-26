@@ -12,6 +12,38 @@ function modal(name, content) {
   body.innerHTML = content;
   dialog.showModal();
 }
+function closePopover() {
+  const pop = $('#popover');
+  if (pop) pop.hidden = true;
+}
+function showTerm(t, anchor) {
+  const entry = gloss[t];
+  if (!entry) return;
+  const [id, cat, info] = entry,
+    l = lessons.find((l) => l.rawId === id),
+    pop = $('#popover');
+  if (!pop || (anchor && anchor.closest('#dialog'))) {
+    modal(
+      t,
+      `<div class="popmeta"><span>${cat}</span></div><p>${subHtml(info)}</p>${l ? `<a class="related" href="#s${id}">前往 ${id.replace('-', '.')}　${l.title} ↗</a>` : ''}`,
+    );
+    return;
+  }
+  pop.innerHTML = `<div class="pophead"><b>${esc(t)}</b><span class="popcat">${esc(cat)}</span><button class="popclose" aria-label="关闭">×</button></div><p>${subHtml(info)}</p>${l ? `<a class="related" href="#s${id}">前往 ${id.replace('-', '.')}　${l.title} ↗</a>` : ''}`;
+  pop.hidden = false;
+  $('.popclose', pop).onclick = closePopover;
+  if (anchor) {
+    const r = anchor.getBoundingClientRect(),
+      pw = min(360, innerWidth - 24);
+    pop.style.width = pw + 'px';
+    const ph = pop.offsetHeight || 140;
+    let left = clamp(r.left, 12, innerWidth - pw - 12);
+    let top = r.bottom + 8;
+    if (top + ph > innerHeight - 12 && r.top - ph - 8 > 12) top = r.top - ph - 8;
+    pop.style.left = left + 'px';
+    pop.style.top = max(12, top) + 'px';
+  }
+}
 async function copy(t) {
   try {
     await navigator.clipboard.writeText(t);
@@ -33,10 +65,10 @@ function share(l) {
   if (source === '本地图片') toast('已复制参数，私人图片不会写入链接');
 }
 function jump() {
-  const [id, encoded] = location.hash.slice(1).split('?');
-  if (!id) return;
-  if (id.includes('/')) return openStep(...id.split('/').slice(0, 2), encoded);
-  let l = lessons.find((l) => l.id === (id === 'start' ? 's0-1' : id));
+  const [rawId, encoded] = location.hash.slice(1).split('?');
+  if (!rawId) return;
+  const id = rawId.split('/')[0];
+  let l = lessons.find((l) => l.id === (id === 'start' ? 's0-1' : id) || 'f' + l.id === id);
   if (l && encoded)
     try {
       let [obj, src] = JSON.parse(decodeURIComponent(encoded)),
@@ -47,6 +79,7 @@ function jump() {
           if (c.opts.includes(obj[k])) v[k] = obj[k];
         } else if (typeof v[k] === 'number' && Number.isFinite(obj[k]))
           v[k] = clamp(obj[k], c?.min ?? -999, c?.max ?? 999);
+        else if (typeof v[k] === 'string' && typeof obj[k] === 'string') v[k] = obj[k];
         else if (
           Array.isArray(v[k]) &&
           Array.isArray(obj[k]) &&
@@ -62,9 +95,9 @@ function jump() {
     } catch {
       toast('无法还原参数，已保留当前图示');
     }
-  if (encoded && courses[id]) guideView(courses[id], true);
-  if (id.startsWith('fs') && courses[id.slice(1)]) guideView(courses[id.slice(1)], true);
-  document.getElementById(id)?.scrollIntoView();
+  const target = document.getElementById(id);
+  if (target?.tagName === 'DETAILS') target.open = true;
+  target?.scrollIntoView();
 }
 async function download(l, type) {
   let w = 1000,
@@ -175,7 +208,7 @@ function openGallery() {
 function search() {
   modal(
     '搜索全书',
-    `<input type="search" placeholder="输入关键词，如卷积、Otsu、频谱" aria-label="关键词"><div id="found"></div>`,
+    `<input type="search" placeholder="输入关键词，如卷积、Otsu、振铃、HOG" aria-label="关键词"><div id="found"></div>`,
   );
   let input = $('input', body);
   input.oninput = () => {
@@ -200,29 +233,22 @@ function search() {
               l.ch &&
               [
                 l.title,
-                l.intro,
-                l.explain,
-                courses[l.id]?.lead,
-                courses[l.id]?.symbols,
-                courses[l.id]?.steps.map((s) => s.slice(0, 2)),
-                l.tips,
+                l.why,
+                JSON.stringify(l.principle || ''),
+                l.guide,
+                l.symbols,
+                (l.pitfalls || []).join(' '),
                 chapters[l.ch - 1][0],
-                ...l.controls.map((c) => c.label + ' ' + c.opts),
+                ...l.controls.map((c) => c.label + ' ' + (c.opts || '')),
               ]
                 .join(' ')
                 .toLowerCase()
                 .includes(q),
           )
-          .map((l) => {
-            let items = courses[l.id].steps
-              .map(([name, aim], i) =>
-                q && (name + ' ' + aim).toLowerCase().includes(q)
-                  ? `<a class="foundstep" href="#${l.id}/${i + 1}">第 ${i + 1} 步　${name}</a>`
-                  : '',
-              )
-              .join('');
-            return `<a href="#${l.id}" class="foundsec"><span>${l.ch}.${l.no}　${l.title}</span>${starBadge(l.id)}</a>` + items;
-          })
+          .map(
+            (l) =>
+              `<a href="#${l.id}" class="foundsec"><span>${l.collapsed ? '拓展　' : `${l.ch}.${l.no}　`}${l.title}</span>${starBadge(l)}</a>`,
+          )
           .join('') || '<p>没有找到相关内容。</p>';
   };
   input.oninput();
@@ -271,10 +297,10 @@ function openFormulas() {
     ['CNN 权重铁律', '单核尺寸 K×K×C_in，共 C_out 个核，参数量 K² · C_in · C_out（不计偏置）；池化无参数量；保持尺寸 P = (K−1)/2。'],
   ];
   const items = lessons
-    .filter((l) => l.ch && l.formula)
+    .filter((l) => l.ch && !l.collapsed && l.formula)
     .map(
       (l) =>
-        `<div class="fcard"><div class="ftop"><a href="#${l.id}"><b>${l.ch}.${l.no} ${l.title}</b> ${starBadge(l.id)}</a><button class="icon" data-copy="${l.id}" title="复制 LaTeX">${icon('copy')}LaTeX</button></div><div class="fmath">${katex.renderToString(l.formula, { displayMode: true, throwOnError: false })}</div></div>`,
+        `<div class="fcard"><div class="ftop"><a href="#${l.id}"><b>${l.ch}.${l.no} ${l.title}</b> ${starBadge(l)}</a><button class="icon" data-copy="${l.id}" title="复制 LaTeX">${icon('copy')}LaTeX</button></div><div class="fmath">${katex.renderToString(l.formula, { displayMode: true, throwOnError: false })}</div></div>`,
     )
     .join('');
   modal(
@@ -285,15 +311,16 @@ function openFormulas() {
 }
 function loadDone() {
   try {
-    return new Set(JSON.parse(localStorage.getItem('dip-done') || '[]'));
+    return new Set(JSON.parse(localStorage.getItem('dip-done-v2') || '[]'));
   } catch {
     return new Set();
   }
 }
 function syncDone(done) {
-  const total = lessons.filter((l) => l.ch).length;
-  $('#progtext').textContent = `${done.size} / ${total}`;
-  $('#progfill').style.width = `${round((100 * done.size) / total)}%`;
+  const mainIds = new Set(lessons.filter((l) => l.ch && !l.collapsed).map((l) => l.id));
+  const count = [...done].filter((id) => mainIds.has(id)).length;
+  $('#progtext').textContent = `${count} / ${mainIds.size}`;
+  $('#progfill').style.width = `${round((100 * count) / (mainIds.size || 1))}%`;
   $$('[data-done]').forEach((b) => {
     const ok = done.has(b.dataset.done);
     b.setAttribute('aria-pressed', ok);
@@ -320,7 +347,6 @@ async function init() {
   await initImages();
   build();
   lessons.forEach(bind);
-  startGuides();
   const done = loadDone();
   syncDone(done);
   $('#coreonly').onclick = () => {
@@ -348,7 +374,7 @@ async function init() {
     const big = document.body.classList.contains('big');
     modal(
       '阅读设置',
-      `<div class="actions"><button id="size-std" aria-pressed="${!big}">标准字号</button><button id="size-big" aria-pressed="${big}">较大字号</button></div><p>按 / 搜索全书和讲解步骤，按 Esc 关闭面板；在分步讲解区域可用方向键 ← / → 切换步骤。每幅图右下方可复制参数链接或导出插图。打印时保留当前图示，隐藏操作控件。</p>`,
+      `<div class="actions"><button id="size-std" aria-pressed="${!big}">标准字号</button><button id="size-big" aria-pressed="${big}">较大字号</button></div><p>按 / 搜索全书和术语，按 Esc 关闭面板。每幅图右下方可复制当前参数链接或导出矢量 SVG / 高清 PNG。打印时自动保留当前图示并隐藏控件。</p>`,
     );
     const setBig = (on) => {
       document.body.classList.toggle('big', on);
@@ -364,7 +390,6 @@ async function init() {
   };
   $('#print').onclick = () => {
     lessons.forEach((l) => l.pause());
-    Object.values(courses).forEach(stopGuide);
     window.print();
   };
   $('#menu').onclick = () => {
@@ -379,13 +404,20 @@ async function init() {
   $('#shade').onclick = () => document.body.classList.remove('opened');
   $('#close').onclick = () => dialog.close();
   document.addEventListener('click', (e) => {
+    const termBtn = e.target.closest('[data-term]');
+    if (termBtn) {
+      e.stopPropagation();
+      showTerm(termBtn.dataset.term, termBtn);
+      return;
+    }
+    if (!e.target.closest('#popover')) closePopover();
     const doneBtn = e.target.closest('[data-done]');
     if (doneBtn) {
       const id = doneBtn.dataset.done;
       if (done.has(id)) done.delete(id);
       else done.add(id);
       try {
-        localStorage.setItem('dip-done', JSON.stringify([...done]));
+        localStorage.setItem('dip-done-v2', JSON.stringify([...done]));
       } catch {}
       syncDone(done);
       return;
@@ -413,21 +445,11 @@ async function init() {
       e.preventDefault();
       search();
     }
-    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !dialog.open && !e.target.closest('input,textarea,select')) {
-      const box = e.target.closest('.study');
-      if (box && !$('.guided', box).hidden) {
-        const btn = $(`[data-g=${e.key === 'ArrowLeft' ? 'back' : 'next'}]`, box);
-        if (btn && !btn.disabled) {
-          e.preventDefault();
-          btn.click();
-        }
-      }
-    }
   };
   const mq = matchMedia('(max-width:680px)');
   mq.addEventListener('change', () => {
     for (let l of lessons) if (l.formula) $('#' + l.id + ' .math').innerHTML = mathMarkup(l);
-    for (let l of lessons) if (l.ch === 9 || l.id === 's4-1') render(l);
+    for (let l of lessons) if (l.ch === 9 || l.rawId === '4-1') render(l);
     fitEquations();
   });
   window.addEventListener('resize', fitEquations);
