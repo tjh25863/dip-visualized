@@ -76,8 +76,35 @@ const blue = '#1d4ed8',
     repeat(n + 1, (i) => line(x + s * i, y, x + s * i, y + s * m, grid, 1)) +
     repeat(m + 1, (i) => line(x, y + s * i, x + s * n, y + s * i, grid, 1));
 
-// Textbook-style interactive horizontal pipeline diagram (clickable nodes via data-stage).
+// Textbook-style interactive pipeline diagram (horizontal SVG on desktop, legible vertical stepper on narrow mobile).
+function isNarrowScreen() {
+  return typeof matchMedia === 'function' && matchMedia('(max-width:680px)').matches;
+}
+
+function mobileStepperHtml(nodes, activeId = '') {
+  return (
+    `<div class="ovmobile">` +
+    nodes
+      .map((nd, i) => {
+        let on = nd.id !== undefined && String(nd.id) === String(activeId),
+          clickable = nd.id !== undefined && nd.click !== false,
+          tag = nd.tag ? `<span class="ovm-tag">${esc(nd.tag)}</span>` : `<span class="ovm-tag">${i + 1}</span>`,
+          inner = `${tag}<span class="ovm-body"><b>${esc(nd.title)}</b>${nd.sub ? `<small>${esc(nd.sub)}</small>` : ''}</span>`;
+        let cls = `ovm-item${on ? ' active' : ''}${nd.tint === rose ? ' warn' : nd.tint === mint ? ' ok' : ''}`;
+        return (
+          (clickable
+            ? `<button type="button" class="${cls}" data-stage="${esc(nd.id)}" aria-pressed="${on}">${inner}</button>`
+            : `<div class="${cls} static">${inner}</div>`) +
+          (i < nodes.length - 1 ? '<span class="ovm-arrow" aria-hidden="true">↓</span>' : '')
+        );
+      })
+      .join('') +
+    `</div>`
+  );
+}
+
 function pipelineSvg(nodes, activeId = '', caption = '算法全貌') {
+  if (isNarrowScreen()) return mobileStepperHtml(nodes, activeId);
   let n = nodes.length,
     gap = 26,
     padX = 12,
@@ -111,6 +138,112 @@ function pipelineSvg(nodes, activeId = '', caption = '算法全貌') {
     })
     .join('');
   return svg(w, h, body, caption);
+}
+
+// Book-wide interactive textbook knowledge graph (clickable chapter/section jump nodes).
+function knowledgeMapSvg() {
+  const node = (x, y, w, h, href, title, sub, fill = white, stroke = '#94a3b8', titleCol = ink) =>
+    `<a href="${href}" class="kmap-node"><g>` +
+    box(x, y, w, h, fill, stroke, 1.35, 5) +
+    txt(x + w / 2, y + (sub ? h * 0.37 : h * 0.5), title, titleCol, 13, 'middle', sans, 'font-weight="600"') +
+    (sub ? txt(x + w / 2, y + h * 0.73, sub, gray, 10.5, 'middle', sans) : '') +
+    `</g></a>`;
+
+  if (isNarrowScreen()) {
+    const mNode = (x, y, w, h, href, title, sub, fill = white, stroke = '#94a3b8', titleCol = ink) =>
+      `<a href="${href}" class="kmap-node"><g>` +
+      box(x, y, w, h, fill, stroke, 1.35, 5) +
+      txt(x + w / 2, y + (sub ? h * 0.38 : h * 0.5), title, titleCol, 12.5, 'middle', sans, 'font-weight="600"') +
+      (sub ? txt(x + w / 2, y + h * 0.74, sub, gray, 10.5, 'middle', sans) : '') +
+      `</g></a>`;
+    let g =
+      mNode(75, 10, 190, 44, '#c1', '数字图像基础 f(x, y)', '第 1 章 · 取样/量化/距离/邻接', pale, blue, blue) +
+      path([[170, 54], [170, 72], [85, 72]], gray, 1.3) +
+      path([[170, 72], [255, 72]], gray, 1.3) +
+      dotAt(170, 72, 3, gray) +
+      arrow(85, 72, 85, 86, gray, 1.3, 5) +
+      arrow(255, 72, 255, 86, gray, 1.3, 5) +
+      // Spatial vs Frequency headers
+      box(14, 88, 142, 26, '#f1f5f9', '#cbd5e1', 1, 4) +
+      txt(85, 101, '空间域（像素直接运算）', ink, 11.5, 'middle', sans, 'font-weight="600"') +
+      box(184, 88, 142, 26, '#f1f5f9', '#cbd5e1', 1, 4) +
+      txt(255, 101, '频率域（频谱变换运算）', ink, 11.5, 'middle', sans, 'font-weight="600"') +
+      arrow(85, 114, 85, 130, gray, 1.2, 5) +
+      arrow(255, 114, 255, 130, gray, 1.2, 5) +
+      mNode(14, 132, 142, 46, '#c2', '点运算与直方图', '第 2 章 · 均衡化/规定化', white, '#94a3b8') +
+      mNode(184, 132, 142, 46, '#c6', '二维傅里叶变换', '第 6 章 · 频谱/相位/尺度', white, '#94a3b8') +
+      arrow(85, 178, 85, 198, gray, 1.2, 5) +
+      arrow(255, 178, 255, 198, gray, 1.2, 5) +
+      mNode(14, 200, 142, 46, '#c3', '邻域滤波与卷积', '第 3 章 · 平滑/锐化模板', white, blue, blue) +
+      mNode(184, 200, 142, 46, '#c7', '频域低通与高通', '第 7 章 · 滤波流程/振铃', white, blue, blue) +
+      // Convolution theorem bridge
+      line(156, 223, 184, 223, amber, 1.6, '4 2') +
+      `<a href="#s6-3" class="kmap-node"><g>${box(122, 256, 96, 26, lemon, amber, 1.2, 12)}${txt(170, 269, '6.3 卷积定理', amber, 11, 'middle', sans, 'font-weight="600"')}</g></a>` +
+      arrow(170, 223, 170, 254, amber, 1.2, 4) +
+      arrow(85, 246, 85, 294, gray, 1.2, 5) +
+      arrow(255, 246, 255, 294, gray, 1.2, 5) +
+      mNode(14, 296, 142, 46, '#c4', '边缘检测与分割', '第 4 章 · Sobel/Otsu/水平集', white, '#94a3b8') +
+      mNode(184, 296, 142, 46, '#c8', '图像退化与复原', '第 8 章 · 陷波/自适应中值', white, '#94a3b8') +
+      arrow(85, 342, 85, 362, gray, 1.2, 5) +
+      mNode(14, 364, 142, 46, '#c5', '局部特征算子', '第 5 章 · LBP / HOG / Haar', white, '#94a3b8') +
+      arrow(85, 410, 85, 430, gray, 1.2, 5) +
+      mNode(14, 432, 312, 44, '#c9', '深度卷积神经网络（CNN 与 ResNet）', '第 9 章 · 感受野 / 卷积尺寸 / 多通道 / 残差瓶颈', mint, green, green);
+    return svg(340, 486, g, '全书知识结构关联图');
+  }
+
+  let g =
+    // Root: Digital Image
+    node(308, 12, 224, 46, '#c1', '数字图像基础 f(x, y)', '第 1 章 · 取样 / 量化 / 距离 / 邻接', pale, blue, blue) +
+    // Orthogonal split to Spatial (left) and Frequency (right)
+    path([[420, 58], [420, 76], [206, 76]], gray, 1.4) +
+    path([[420, 76], [646, 76]], gray, 1.4) +
+    dotAt(420, 76, 3.2, gray) +
+    arrow(206, 76, 206, 94, gray, 1.4, 6) +
+    arrow(646, 76, 646, 94, gray, 1.4, 6) +
+    // Domain banners
+    box(134, 96, 144, 26, '#f1f5f9', '#cbd5e1', 1, 4) +
+    txt(206, 109, '空间域（像素域）', ink, 12.5, 'middle', sans, 'font-weight="600"') +
+    box(574, 96, 144, 26, '#f1f5f9', '#cbd5e1', 1, 4) +
+    txt(646, 109, '频率域（变换域）', ink, 12.5, 'middle', sans, 'font-weight="600"') +
+    // Spatial sub-split: Point ops vs Neighborhood ops
+    path([[206, 122], [206, 138], [94, 138]], gray, 1.3) +
+    path([[206, 138], [286, 138]], gray, 1.3) +
+    dotAt(206, 138, 3, gray) +
+    arrow(94, 138, 94, 154, gray, 1.3, 5) +
+    arrow(286, 138, 286, 154, gray, 1.3, 5) +
+    node(14, 156, 160, 48, '#c2', '点运算与直方图', '第 2 章 · 均衡化 / 规定化', white, '#94a3b8') +
+    node(204, 156, 164, 48, '#c3', '邻域滤波与卷积', '第 3 章 · 平滑 / 锐化模板', white, blue, blue) +
+    // Frequency sub-split: 2D FFT vs Freq Filtering
+    path([[646, 122], [646, 138], [566, 138]], gray, 1.3) +
+    path([[646, 138], [736, 138]], gray, 1.3) +
+    dotAt(646, 138, 3, gray) +
+    arrow(566, 138, 566, 154, gray, 1.3, 5) +
+    arrow(736, 138, 736, 154, gray, 1.3, 5) +
+    node(490, 156, 152, 48, '#c6', '二维傅里叶变换', '第 6 章 · 频谱 / 相位 / 尺度', white, '#94a3b8') +
+    node(658, 156, 168, 48, '#c7', '频率域滤波与振铃', '第 7 章 · 流程 / 低通 / 高通', white, blue, blue) +
+    // Convolution Theorem Bridge (3 <-> 6.3 <-> 7)
+    path([[368, 180], [386, 180]], amber, 1.6, 'none', '4 2') +
+    `<a href="#s6-3" class="kmap-node"><g>${box(386, 162, 88, 36, lemon, amber, 1.4, 18)}${txt(430, 175, '卷积定理', amber, 12, 'middle', sans, 'font-weight="700"')}${txt(430, 190, '6.3 桥梁', amber, 10, 'middle', mono)}</g></a>` +
+    path([[474, 180], [488, 180]], amber, 1.6, 'none', '4 2') +
+    path([[642, 180], [656, 180]], gray, 1.3) +
+    arrow(650, 180, 658, 180, gray, 1.3, 5) +
+    // Lower row: Ch4 Edge/Seg -> Ch5 Features & Ch9 CNN; Ch7 -> Ch8 Restoration
+    arrow(286, 204, 286, 224, gray, 1.3, 5) +
+    node(196, 226, 180, 46, '#c4', '边缘检测与图像分割', '第 4 章 · Sobel / Otsu / 水平集', white, '#94a3b8') +
+    // From Ch4 to Ch5 (left) and Ch9 (center-right)
+    path([[196, 249], [180, 249]], gray, 1.3) +
+    arrow(186, 249, 174, 249, gray, 1.3, 5) +
+    node(14, 226, 160, 46, '#c5', '局部特征提取算子', '第 5 章 · LBP / HOG / Haar', white, '#94a3b8') +
+    path([[376, 249], [412, 249]], green, 1.4) +
+    arrow(404, 249, 418, 249, green, 1.4, 5) +
+    node(418, 226, 208, 46, '#c9', '深度神经网络与 CNN', '第 9 章 · 多通道 / 池化 / ResNet', mint, green, green) +
+    // Restoration from Ch7 (and dashed link from Ch3 spatial order filters)
+    arrow(742, 204, 742, 224, gray, 1.3, 5) +
+    node(658, 226, 168, 46, '#c8', '图像退化与复原', '第 8 章 · 陷波 / 自适应中值', white, '#94a3b8') +
+    // Subtle link from Ch2 histogram to Ch4 Otsu
+    path([[94, 204], [94, 214], [240, 214], [240, 224]], '#94a3b8', 1, 'none', '3 3');
+
+  return svg(840, 284, g, '全书知识结构关联图');
 }
 
 function matrix(a, n, x, y, s, mark = () => false, fmt = (v) => (typeof v === 'number' ? fix(v, 2) : v)) {

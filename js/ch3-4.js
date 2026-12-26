@@ -36,14 +36,30 @@ function blur(a, w, kind) {
   });
 }
 
-let blurCache;
+let blurCache, blurAllCache;
 function cachedBlur(type, p, w, kind) {
   let key = [revision, type, p, w, kind].join(',');
   if (blurCache?.key === key) return blurCache;
-  let a = noise(getImage('阶跃边缘'), type, p),
+  let orig = getImage('阶跃边缘'),
+    a = noise(orig, type, p),
     b = blur(a, w, kind);
-  blurCache = { key, a, b };
+  blurCache = { key, orig, a, b };
   return blurCache;
+}
+function cachedBlurAll(type, p, w) {
+  let key = [revision, type, p, w].join(',');
+  if (blurAllCache?.key === key) return blurAllCache;
+  let orig = getImage('阶跃边缘'),
+    a = noise(orig, type, p);
+  blurAllCache = {
+    key,
+    orig,
+    a,
+    avg: blur(a, w, '均值'),
+    gau: blur(a, w, '高斯'),
+    med: blur(a, w, '中值'),
+  };
+  return blurAllCache;
 }
 
 // =========================================================================
@@ -52,10 +68,11 @@ function cachedBlur(type, p, w, kind) {
 lesson('3-1', '空间域平滑滤波（均值、高斯与中值）', {
   stars: 3,
   kind: 'compute',
+  hideDisabled: true,
   shared: true,
   calcOpen: true,
-  hint: '共享图像 · 点击或拖动图像上的蓝框，实时看该像素邻域的排序与加权计算',
-  why: '图像在采集和传输中常混入孤立的黑白噪点（椒盐噪声）或随处起伏的颗粒（高斯噪声）。点运算只看单个像素，无法分辨某个亮点是噪点还是正常背景；必须借用周围邻居的灰度共同决定新值——这就是空间域平滑滤波。',
+  hint: '共享图像 · 支持单算法邻域演算，或切至「三滤波同图对比」控制变量横向比较',
+  why: '图像在采集和传输中常混入孤立的黑白噪点（椒盐噪声）或连续随机起伏（高斯噪声）。点运算只看单个像素，无法分辨某个亮点是噪点还是正常背景；必须借用周围邻居的灰度共同决定新值——这就是空间域平滑滤波。',
   principle: [
     '把一个 m × n 的小窗口依次滑过每个像素，利用窗口内的邻域像素算出新灰度写入新图（不覆盖原图），按运算方式分为两大类：',
     {
@@ -69,18 +86,19 @@ lesson('3-1', '空间域平滑滤波（均值、高斯与中值）', {
       ],
     },
     {
-      note: '<b>直觉小例子</b>：若 3×3 邻域是 [12, 15, 13, 14, <b>255</b>, 16, 11, 17, 18]（中心是一个 255 白盐噪点）。均值滤波把 255 算进总和，拉偏到 <b>41.22</b>；中值滤波先排序得 [11, 12, 13, 14, <b>15</b>, 16, 17, 18, 255]，极端值 255 被甩到队尾，正中间第 5 项恰好是正常的 <b>15</b>！',
+      note: '<b>数值示例</b>：若 3×3 邻域为 [12, 15, 13, 14, <b>255</b>, 16, 11, 17, 18]（中心为 255 白盐噪点）。均值滤波把 255 计入总和，结果偏高至 <b>41.22</b>；中值滤波先排序得 [11, 12, 13, 14, <b>15</b>, 16, 17, 18, 255]，极端值 255 落在队尾，正中间第 5 项即为正常的 <b>15</b>。',
     },
   ],
   guide:
-    '上排从左到右：<b>左图</b>是含噪输入（蓝横线为剖面行，蓝框为当前观察窗口），<b>中图</b>放大显示当前蓝框内每个像素的具体灰度，<b>右图</b>是滤波输出；下排曲线是蓝横线那一行的灰度变化（灰线 = 含噪输入，蓝线 = 滤波输出）。切换预设按钮可直接对比「椒盐噪下中值如何完胜均值」。',
+    '「单算法解剖」模式下，左图为含噪输入（蓝线为剖面行，蓝框为当前窗口），中图放大该窗口灰度，右图为滤波输出，下方对比行剖面；切换到「三滤波同图对比」可在相同图像、相同噪声与相同窗口下并排比较均值、高斯与中值滤波的效果与 MSE。',
   presets: [
-    { label: '椒盐噪声 → 中值滤波（看噪点消失且边缘锐利）', state: { type: '椒盐', p: 18, w: '3', kind: '中值', x: 64, y: 64 } },
-    { label: '椒盐噪声 → 均值滤波（看噪点抹成灰斑）', state: { type: '椒盐', p: 18, w: '3', kind: '均值', x: 64, y: 64 } },
-    { label: '高斯噪声 → 高斯加权平滑', state: { type: '高斯', p: 22, w: '5', kind: '高斯', x: 64, y: 64 } },
-    { label: '无噪 + 7×7 大均值 → 看边缘被拉斜变糊', state: { type: '无', p: 0, w: '7', kind: '均值', x: 64, y: 64 } },
+    { label: '椒盐噪声 · 三滤波同图对比', state: { view: '三滤波同图对比', type: '椒盐', p: 18, w: '3', kind: '中值', x: 64, y: 64 } },
+    { label: '高斯噪声 · 三滤波同图对比', state: { view: '三滤波同图对比', type: '高斯', p: 22, w: '5', kind: '高斯', x: 64, y: 64 } },
+    { label: '单算法 · 椒盐 + 中值邻域排序', state: { view: '单算法解剖', type: '椒盐', p: 18, w: '3', kind: '中值', x: 64, y: 64 } },
+    { label: '单算法 · 无噪 + 7×7 均值边缘变宽', state: { view: '单算法解剖', type: '无', p: 0, w: '7', kind: '均值', x: 64, y: 64 } },
   ],
   controls: [
+    choice('view', '观察模式', '单算法解剖|三滤波同图对比'),
     choice('type', '噪声类型', '椒盐|高斯|无'),
     range('p', '噪声强度 (% / σ)', 0, 50, 18),
     choice('w', '窗口边长', '3|5|7'),
@@ -88,19 +106,99 @@ lesson('3-1', '空间域平滑滤波（均值、高斯与中值）', {
     range('x', '剖面行 x', 0, 127, 64),
   ],
   init: { y: 64 },
-  disabled: (s, k) => k === 'p' && s.type === '无',
+  disabled: (s, k) => (k === 'p' && s.type === '无') || (k === 'kind' && s.view === '三滤波同图对比'),
   hit: { pixel: pixHit, pos: setpoint('y', 128) },
   params: [
-    { key: 'type', name: '噪声类型', meaning: '椒盐（双极脉冲 0/255）或高斯随机噪声', effect: '改变图像受损特征，检验不同滤波器的适应性', watch: '左图画面噪点形态与下方灰色锯齿曲线' },
-    { key: 'w', name: '窗口边长', meaning: '参与计算的邻域大小（3×3、5×5、7×7）', effect: '窗口越大，平滑抑噪越强，但边缘被拉得越宽越糊', watch: '右图边缘锐度与下方蓝线跳变坡度' },
-    { key: 'kind', name: '平滑方法', meaning: '选择非线性中值、等权均值还是中心加权高斯', effect: '中值直接剔除极端尖峰，均值/高斯平均压低正负起伏', watch: '下方蓝线在尖刺处和阶跃边缘处的贴合情况' },
+    { key: 'view', name: '观察模式', meaning: '单算法查看局部窗口数值，或同图对比三种平滑方法', effect: '切换为四图同步对照时可直观控制变量比较均值、高斯与中值', watch: '主图面板布局与下方多曲线剖面' },
+    { key: 'type', name: '噪声类型', meaning: '椒盐（双极脉冲 0/255）、高斯随机噪声或无噪声', effect: '改变图像退化特征，检验线性与非线性平滑的适用范围', watch: '含噪输入图与下方灰色剖面曲线' },
+    { key: 'w', name: '窗口边长', meaning: '参与计算的邻域大小（3×3、5×5、7×7）', effect: '窗口越大平滑抑噪越强，但边缘细节损失越多', watch: '输出图边缘锐度与剖面曲线跳变宽度' },
+    { key: 'kind', name: '平滑方法', meaning: '选择非线性中值、等权均值或中心加权高斯', effect: '中值通过排序剔除极端尖峰，均值与高斯通过加权平均抵消随机起伏', watch: '下方蓝线在尖峰处与边缘处的贴合情况' },
   ],
   draw: (s) => {
     let w = +s.w,
-      { a, b } = cachedBlur(s.type, s.p, w, s.kind),
-      values = windowAt(a, s.x, s.y, w),
       k = s.x * N + s.y;
-    s._sm = { a, b, values, k, w, medV: med(values), meanV: mean(values) };
+    if (s.view === '三滤波同图对比') {
+      let { orig, a, avg, gau, med: md } = cachedBlurAll(s.type, s.p, w),
+        values = windowAt(a, s.x, s.y, w),
+        mA = mse(orig, avg),
+        mG = mse(orig, gau),
+        mM = mse(orig, md),
+        hLine = line(20, 3 + (s.x * 220) / N, 240, 3 + (s.x * 220) / N, blue, 1);
+      rt(s).sm = {
+        compare: true,
+        values,
+        w,
+        origVal: a[k],
+        avgVal: avg[k],
+        gauVal: gau[k],
+        medVal: md[k],
+        mA,
+        mG,
+        mM,
+        medV: med(values),
+        meanV: mean(values),
+      };
+      return (
+        row(
+          photo(`含噪输入 · ${s.type}${s.type === '无' ? '' : ' ' + s.p}`, a, hLine + markPixel(s, w)),
+          photo(`均值滤波 ${w}×${w}（MSE=${fix(mA, 1)}）`, avg, hLine + markPixel(s, w)),
+        ) +
+        row(
+          photo(`高斯滤波 ${w}×${w}（MSE=${fix(mG, 1)}）`, gau, hLine + markPixel(s, w)),
+          photo(`中值滤波 ${w}×${w}（MSE=${fix(mM, 1)}）`, md, hLine + markPixel(s, w)),
+        ) +
+        svg(
+          780,
+          158,
+          plot(
+            [
+              [a.slice(s.x * N, s.x * N + N), '#94a3b8'],
+              [avg.slice(s.x * N, s.x * N + N), red, '5 3'],
+              [gau.slice(s.x * N, s.x * N + N), green, '8 3 2 3'],
+              [md.slice(s.x * N, s.x * N + N), blue],
+            ],
+            {
+              w: 780,
+              h: 158,
+              probe: s.y,
+              hig: 300,
+              hit: 'pos',
+              legendItems: [
+                ['含噪输入', '#94a3b8'],
+                ['均值', red, '5 3'],
+                ['高斯', green, '8 3 2 3'],
+                ['中值', blue],
+              ],
+            },
+          ),
+          '三种平滑滤波同剖面对比',
+        ) +
+        note(
+          `坐标 (${s.x},${s.y}) 原值 ${a[k]}`,
+          `<span style="color:${red}">均值 ${fix(avg[k], 1)} (MSE ${fix(mA, 1)})</span>`,
+          `<span style="color:${green}">高斯 ${fix(gau[k], 1)} (MSE ${fix(mG, 1)})</span>`,
+          `<span style="color:${blue}">中值 <b>${fix(md[k], 1)}</b> (MSE ${fix(mM, 1)})</span>`,
+        )
+      );
+    }
+
+    let { orig, a, b } = cachedBlur(s.type, s.p, w, s.kind),
+      values = windowAt(a, s.x, s.y, w),
+      outMse = mse(orig, b),
+      inMse = mse(orig, a),
+      rowDiff = abs(b[s.x * N + 64] - b[s.x * N + 63]);
+    rt(s).sm = {
+      compare: false,
+      origVal: a[k],
+      outVal: b[k],
+      values,
+      w,
+      medV: med(values),
+      meanV: mean(values),
+      outMse,
+      inMse,
+      rowDiff,
+    };
     return (
       row(
         photo('含噪输入（点击选窗口）', a, line(20, 3 + (s.x * 220) / N, 240, 3 + (s.x * 220) / N, blue, 1) + markPixel(s, w)),
@@ -139,30 +237,46 @@ lesson('3-1', '空间域平滑滤波（均值、高斯与中值）', {
         `${s.kind}输出 <b>${fix(b[k])}</b>`,
         `同窗均值 ${fix(mean(values))}`,
         `同窗中值 ${med(values)}`,
+        `全图 MSE <b>${fix(outMse, 1)}</b>`,
       )
     );
   },
   narrate: (s) => {
-    let { a, b, values, k, w, medV, meanV } = s._sm,
+    let sm = rt(s).sm,
+      { values, w, medV, meanV } = sm,
       ext = values.filter((v) => v === 0 || v === 255).length;
+    if (sm.compare) {
+      let bestName = sm.mM <= sm.mA && sm.mM <= sm.mG ? '中值滤波' : sm.mG <= sm.mA ? '高斯滤波' : '均值滤波';
+      if (s.type === '椒盐')
+        return `相同 ${s.p}% 椒盐噪声、相同 ${w}×${w} 窗口下：均值（MSE=${fix(sm.mA, 1)}）与高斯（MSE=${fix(sm.mG, 1)}）均为线性加权平均，会把 0/255 脉冲扩散成灰斑；<span class="ok">非线性中值滤波（MSE=${fix(sm.mM, 1)}）</span>通过排序剔除极端值，同时较好保持阶跃边缘。`;
+      if (s.type === '高斯')
+        return `相同高斯噪声（σ=${s.p}）、相同 ${w}×${w} 窗口下：三种方法 MSE 分别为均值 <b>${fix(sm.mA, 1)}</b>、高斯 <b>${fix(sm.mG, 1)}</b>、中值 <b>${fix(sm.mM, 1)}</b>（当前 <b>${bestName}</b> 误差最低）。线性均值/高斯通过邻域平均使零均值正负起伏相互抵消，而非线性中值通过排序取中位项抑噪。`;
+      return `无噪声条件下对比 ${w}×${w} 窗口：线性均值（MSE=${fix(sm.mA, 1)}）与高斯（MSE=${fix(sm.mG, 1)}）会把明暗交界平均成过渡斜坡；非线性中值（MSE=${fix(sm.mM, 1)}）对平直阶跃边缘保持最好，但会圆化尖角或抹去细于半窗宽的细线。`;
+    }
+    let { origVal, outVal, outMse, inMse } = sm;
     if (s.type === '椒盐' && s.kind === '中值')
-      return `在椒盐噪声下，当前 ${w}×${w} 窗口里混有 <b>${ext}</b> 个极端值（0 或 255） → 中值滤波把全部 ${w * w} 个数排序后取正中项 <b>${medV}</b>，极端尖刺被自然甩到首尾两侧；观察下方剖面蓝线：竖直尖刺消失，同时中间阶跃边缘依然陡直！`;
+      return `当前 ${w}×${w} 窗口内含 <b>${ext}</b> 个极端值（0 或 255）。非线性中值滤波对 ${w * w} 个灰度排序后取正中项 <b>${medV}</b>，极端尖刺落在序列两端被排除；下方蓝线中脉冲尖峰消失，同时阶跃边缘保持陡直（全图 MSE 由 ${fix(inMse, 1)} 降至 <b>${fix(outMse, 1)}</b>）。`;
     if (s.type === '椒盐' && s.kind !== '中值')
-      return `<span class="warn">${s.kind}滤波遇到椒盐噪声容易失效</span>：极端值 0/255 也会进入加权总和，把当前输出拉偏到 <b>${fix(b[k])}</b>（同窗中值为 ${medV}） → 画面上留下大片脏灰斑，且边缘变模糊。切换为「中值」立刻对比！`;
-    if (s.type === '无')
-      return `无噪声时仍用 <b>${w}×${w} ${s.kind}滤波</b> → 窗口跨过明暗边界时把亮暗两侧混在一起，下方蓝线在阶跃处由垂直跳变变成斜坡。这就是教材强调的「模板越大，去噪越强，但边缘细节损失越多」。`;
-    return `高斯噪声在真值上下随机波动 → 线性${s.kind}滤波通过邻域平均让正负误差相互抵消（当前输出 <b>${fix(b[k])}</b>），比直接排序更适合连续随机起伏。`;
+      return `<span class="warn">线性${s.kind}滤波处理椒盐噪声效果较差</span>：窗口内的 0/255 极端值参与加权求和，将当前输出拉偏至 <b>${fix(outVal)}</b>（同窗中值为 ${medV}），在画面上留下模糊灰斑（全图 MSE = ${fix(outMse, 1)}）。`;
+    if (s.type === '无') {
+      if (s.kind === '中值')
+        return `无噪声时应用 <b>${w}×${w} 非线性中值滤波</b>：中值滤波按排序取中位项，不会把明暗两侧做加权平均。观察下方蓝线，平直的竖直阶跃边界保持原样未变成斜坡（当前输出 <b>${fix(outVal)}</b>，全图 MSE = ${fix(outMse, 1)}）；但若图像中存在宽度小于窗口一半的细线或孤立点，中值滤波仍会将其滤除。`;
+      return `无噪声时应用 <b>${w}×${w} 线性${s.kind}滤波</b>：窗口跨过明暗边界时会把亮暗两侧按权平均，下方蓝线在阶跃处由垂直跳变变为过渡斜坡（全图 MSE = ${fix(outMse, 1)}）。模板越大，平滑作用越强，边缘细节损失也越多。`;
+    }
+    if (s.kind === '中值')
+      return `当前为连续随机的高斯噪声（σ=${s.p}）。<b>中值滤波属于非线性排序滤波</b>（按灰度大小排序取第 ${(w * w + 1) >> 1} 项 <b>${medV}</b>，并非线性平均），可一定程度降低噪声起伏（全图 MSE 由 ${fix(inMse, 1)} 降至 <b>${fix(outMse, 1)}</b>），但对对称高斯噪声的平滑效率通常略逊于线性均值或高斯加权平均。`;
+    return `高斯噪声在真值上下随机对称波动，线性<b>${s.kind}滤波</b>通过邻域加权平均使正负误差部分抵消（当前中心由 ${origVal} 变为 <b>${fix(outVal)}</b>，全图 MSE 由 ${fix(inMse, 1)} 降至 <b>${fix(outMse, 1)}</b>）。`;
   },
   calcDetail: (s) => {
-    let { values, w, medV, meanV } = s._sm,
+    let { values, w, medV, meanV } = rt(s).sm,
       sorted = values.slice().sort((x, y) => x - y),
       mid = sorted.length >> 1;
     let preview =
       sorted.length <= 9
         ? sorted.map((v, i) => (i === mid ? `<b style="color:${blue};background:${pale};padding:1px 5px;border-radius:3px">${v}</b>` : v === 0 || v === 255 ? `<span style="color:${red}">${v}</span>` : v)).join(' , ')
         : `最小值 ${sorted[0]} … 第 ${mid} 项 ${sorted[mid - 1]} , <b style="color:${blue};background:${pale};padding:1px 5px;border-radius:3px">${sorted[mid]}</b> , 第 ${mid + 2} 项 ${sorted[mid + 1]} … 最大值 ${sorted.at(-1)}`;
-    return `<div class="calc">① 排序取中值（第 ${mid + 1} / ${sorted.length} 项）：[ ${preview} ] → <b>${medV}</b></div>
-    <div class="calc">② 邻域算术平均：总和 ${sum(values)} ÷ ${values.length} = <b>${fix(meanV)}</b>（当前窗口 ${w}×${w}）</div>`;
+    return `<div class="calc">排序取中值（非线性，第 ${mid + 1} / ${sorted.length} 项）：[ ${preview} ] → <b>${medV}</b></div>
+    <div class="calc">邻域算术平均（线性）：总和 ${sum(values)} ÷ ${values.length} = <b>${fix(meanV)}</b>（当前窗口 ${w}×${w}）</div>`;
   },
   formula: tex`\bar f(x,y)=\frac{1}{mn}\sum_{(i,j)\in S}f(i,j),\qquad \tilde f(x,y)=\operatorname{median}_{(i,j)\in S} f(i,j)`,
   symbols: 'S 为以 (x, y) 为中心的 m × n 邻域窗口；均值是线性运算，中值是基于排序的非线性统计滤波器。',
@@ -254,7 +368,7 @@ lesson('3-2', '滑动模板、互相关与卷积', {
       showY = grad && s.axis[0] === '列',
       mask = showY ? h : k,
       theta = Math.atan2(gx, gy);
-    s._conv = { cur, showY, mask, dx, dy };
+    rt(s).conv = { cur, showY, mask, dx, dy };
     return (
       row(
         panel(
@@ -290,17 +404,17 @@ lesson('3-2', '滑动模板、互相关与卷积', {
     );
   },
   narrate: (s) => {
-    let { cur, showY, mask } = s._conv;
+    let { cur, showY, mask } = rt(s).conv;
     if (cur.isMedian)
       return `十字中值只选取中心与上下左右 <b>5 个位置</b>（[${cur.active.join(', ')}]），从小到大排序后直接取第 3 项 <b>${cur.out}</b>，不涉及乘法与核翻转。`;
     if (cur.grad) {
       let val = showY ? cur.gy : cur.gx;
-      return `当前对准输入窗口，使用 <b>${s.kind}（${s.mode}）</b>：${s.mode === '卷积' ? '模板先绕中心旋转了 180°（上正下负），因此 ' : '直接对位乘加（上负下正），因此 '}当前分量 ${showY ? 'Gᵧ' : 'Gₓ'} = <b>${val}</b>；两分量合成梯度强度 |${cur.gx}| + |${cur.gy}| = <b>${cur.out}</b>。注意：虽然卷积让 Gₓ、Gᵧ 同时变号（蓝箭头掉头 180°），但取绝对值之和后幅度保持不变！`;
+      return `当前对准输入窗口，使用 <b>${s.kind}（${s.mode}）</b>：${s.mode === '卷积' ? '模板先绕中心旋转了 180°（上正下负），因此 ' : '直接对位乘加（上负下正），因此 '}当前分量 ${showY ? 'Gᵧ' : 'Gₓ'} = <b>${val}</b>；两分量合成梯度强度 |${cur.gx}| + |${cur.gy}| = <b>${cur.out}</b>。注意：卷积会使 Gₓ、Gᵧ 同时变号（蓝箭头反向 180°），但取绝对值之和后幅度保持不变。`;
     }
     return `<b>${s.kind}模板是中心对称的</b>（旋转 180° 后完全重合），所以无论选「互相关」还是「卷积」，输出都是 <b>${cur.out}</b>。其模板系数和为 ${sum(mask)}${sum(mask) === 0 ? '，意味着在灰度平坦区域输出恒为 0。' : '，意味着在平坦区域保留原亮度。'}`;
   },
   calcDetail: (s) => {
-    let { cur, showY, mask } = s._conv;
+    let { cur, showY, mask } = rt(s).conv;
     let expr = cur.isMedian
       ? `排序 [${cur.active.join(', ')}] → 中间第 3 项 = <b>${cur.out}</b>`
       : cur.v
@@ -319,8 +433,8 @@ lesson('3-2', '滑动模板、互相关与卷积', {
                 : corner[abs(1 - x) * 2 + abs(1 - y)],
         3,
       );
-    return `<div class="calc">① 当前格逐项展开：${expr}</div>
-    <div class="calc">② 边界补齐示例（以左上角 [20,30; 40,50] 做 3×3 均值为例，当前策略「${s.pad}」）：补全后 9 格 = [${padded.join(', ')}]，均值 = ${sum(padded)} ÷ 9 = <b>${fix(mean(padded))}</b></div>`;
+    return `<div class="calc">当前格逐项展开：${expr}</div>
+    <div class="calc">边界补齐示例（以左上角 [20,30; 40,50] 做 3×3 均值为例，当前策略「${s.pad}」）：补全后 9 格 = [${padded.join(', ')}]，均值 = ${sum(padded)} ÷ 9 = <b>${fix(mean(padded))}</b></div>`;
   },
   formula: tex`(f*h)(x,y)=\sum_{i,j}f(x-i,y-j)\,h(i,j),\qquad H_{\rm out}=H-K+1`,
   symbols: 'f 为输入图像，h 为 K × K 模板系数；(x − i, y − j) 的负号对应将模板旋转 180°。',
@@ -385,7 +499,7 @@ lesson('3-3', '局部统计增强 · 看清暗处钨丝', {
       i = s.x * N + s.y;
     let mask = local.map(([m, d]) => m <= s.k * M && d >= s.l * D && d <= s.h * D),
       b = a.map((v, j) => (mask[j] ? clamp(v * s.e) : v));
-    s._loc = { a, b, M, D, m: local[i][0], d: local[i][1], ok: mask[i], i };
+    rt(s).loc = { origVal: a[i], outVal: b[i], M, D, m: local[i][0], d: local[i][1], ok: mask[i] };
     return (
       row(
         panel('蓝色区 = 满足双重条件的暗部细节', tintedBitmap(a, mask, 20, 3, 220) + markPixel(s), 260, 228),
@@ -400,8 +514,8 @@ lesson('3-3', '局部统计增强 · 看清暗处钨丝', {
     );
   },
   narrate: (s) => {
-    let { a, b, m, d, ok, i } = s._loc;
-    return `当前点 (${s.x}, ${s.y}) 原灰度 ${a[i]}，局部均值 ${fix(m)}、标准差 ${fix(d)} → ${ok ? `<span class="ok">双重条件均满足</span>，灰度放大 ${s.e} 倍变为 <b>${b[i]}</b>，阴影里的细丝清晰浮现，同时亮部画面完好保留。` : '未同时满足暗度与起伏区间，保持原值不变（避免放大平坦纯黑背景噪声或拉爆亮区）。'}`;
+    let { origVal, outVal, m, d, ok } = rt(s).loc;
+    return `当前点 (${s.x}, ${s.y}) 原灰度 ${origVal}，局部均值 ${fix(m)}、标准差 ${fix(d)} → ${ok ? `<span class="ok">双重条件均满足</span>，灰度放大 ${s.e} 倍变为 <b>${outVal}</b>，暗区细节显现，同时亮部区域保持不变。` : '未同时满足暗度与起伏区间，保持原值不变（避免放大平坦暗背景噪声或拉白亮区）。'}`;
   },
   formula: tex`m_S\le k_0M_G,\qquad k_1D_G\le \sigma_S\le k_2D_G`,
   symbols: 'M_G、D_G 为全图均值与标准差；m_S、σ_S 为 3×3 局部邻域均值与标准差。',
@@ -451,13 +565,13 @@ lesson('4-1', '边缘检测与空域锐化（一阶与二阶微分）', {
     '本图支持<b>三层联动（2D 模式）</b>与<b>剖面解剖（1D 模式）</b>：在 2D 模式里，<b>左图</b>拖动探针选一条边缘，<b>中图</b>立刻放大该处 3×3 邻域并现场算出 Gₓ、Gᵧ（或拉普拉斯 ∇²f）与方向判断，<b>右图</b>是整幅边缘/锐化输出并高亮对应像素；若调大噪声，还会自动并排对比「先 3×3 高斯平滑再求导」的抗噪威力！',
   presets: [
     { label: '2D 三层联动 · Sobel 边缘', state: { view: '2D 三层联动', op: 'Sobel', p: 0, x: 48, y: 31 } },
-    { label: '2D · 拉普拉斯加噪看双倍放大', state: { view: '2D 三层联动', op: '拉普拉斯 4 邻域', p: 16, x: 48, y: 31 } },
+    { label: '三算子同图对比（Prewitt/Sobel/拉普拉斯）', state: { view: '三算子同图对比', op: 'Sobel', p: 0, x: 48, y: 31 } },
+    { label: '2D · 拉普拉斯加噪对比抗噪性', state: { view: '2D 三层联动', op: '拉普拉斯 4 邻域', p: 16, x: 48, y: 31 } },
     { label: '2D · 拉普拉斯空域锐化', state: { view: '2D 三层联动', op: '拉普拉斯锐化', p: 0, x: 48, y: 31 } },
-    { label: '1D 剖面 · 理想阶跃（极值与过零）', state: { view: '1D 剖面解剖', type: '阶跃', p: 0, k: 40 } },
-    { label: '1D 剖面 · 斜坡边缘（两端双峰、内恒零）', state: { view: '1D 剖面解剖', type: '斜坡', p: 0, k: 31 } },
+    { label: '1D 剖面 · 斜坡边缘（两端双峰）', state: { view: '1D 剖面解剖', type: '斜坡', p: 0, k: 31 } },
   ],
   controls: [
-    choice('view', '观察视图', '2D 三层联动|1D 剖面解剖'),
+    choice('view', '观察视图', '2D 三层联动|三算子同图对比|1D 剖面解剖'),
     choice('op', '2D 算子', 'Sobel|Prewitt|拉普拉斯 4 邻域|拉普拉斯 8 邻域|拉普拉斯锐化'),
     choice('type', '1D 边缘形状', '阶跃|斜坡|脉冲|屋顶'),
     range('p', '高斯噪声 σ', 0, 28, 0),
@@ -465,14 +579,48 @@ lesson('4-1', '边缘检测与空域锐化（一阶与二阶微分）', {
   ],
   init: { x: 48, y: 31 },
   disabled: (s, k) =>
-    s.view === '2D 三层联动' ? ['type', 'k'].includes(k) : k === 'op',
+    s.view === '2D 三层联动'
+      ? ['type', 'k'].includes(k)
+      : s.view === '三算子同图对比'
+        ? ['op', 'type', 'k'].includes(k)
+        : k === 'op',
   hit: { pixel: pixHit, probe: setpoint('k', 81) },
   params: [
-    { key: 'view', name: '观察视图', meaning: '切换真实图像 3 层联动，或 1D 曲线解剖一/二阶差分特征', effect: '把一维理论与二维 3×3 实图矩阵直接打通', watch: '整个画布视图' },
+    { key: 'view', name: '观察视图', meaning: '切换单算子 3 层联动、三算子同图对比或 1D 剖面曲线', effect: '把一维导数规律与二维 3×3 实图响应直接打通', watch: '整个画布视图与对应边缘响应' },
     { key: 'op', name: '2D 算子', meaning: '选择一阶梯度（Sobel/Prewitt）或二阶拉普拉斯/锐化', effect: '改变中图 3×3 模板系数着色与右图边缘形态', watch: '中图实时算式与右图边缘图' },
-    { key: 'p', name: '高斯噪声 σ', meaning: '向输入叠加随机噪声，检验微分算子的抗噪弱点', effect: '增大后二阶拉普拉斯瞬间被噪点淹没，先高斯平滑可大幅挽救', watch: '2D 模式下自动出现的「直接检测 vs 先平滑再检测」对比' },
+    { key: 'p', name: '高斯噪声 σ', meaning: '向输入叠加随机噪声，检验微分算子的抗噪差异', effect: '增大后二阶拉普拉斯受噪点影响最明显，先高斯平滑可改善', watch: '「直接检测 vs 先平滑再检测」或三算子同图对比' },
   ],
   draw: (s) => {
+    if (s.view === '三算子同图对比') {
+      let base = getImage('建筑'),
+        noisy = s.p > 0 ? noise(base, '高斯', s.p) : base,
+        outP = edge2d(noisy, 'Prewitt'),
+        outS = edge2d(noisy, 'Sobel'),
+        outL = edge2d(noisy, '拉普拉斯 4 邻域'),
+        v = windowAt(noisy, s.x, s.y, 3),
+        pGx = dot(v, kernels.Prewitt),
+        pGy = dot(v, transpose(kernels.Prewitt)),
+        sGx = dot(v, kernels.Sobel),
+        sGy = dot(v, transpose(kernels.Sobel)),
+        lap = dot(v, kernels['拉普拉斯']);
+      rt(s).eComp = { v, pG: abs(pGx) + abs(pGy), sG: abs(sGx) + abs(sGy), lap, pGx, pGy, sGx, sGy };
+      return (
+        row(
+          photo(s.p > 0 ? `含噪输入（σ=${s.p}，点击选点）` : '原始输入（点击选点）', noisy, markPixel(s, 3)),
+          photo(`Prewitt 梯度（G=${abs(pGx) + abs(pGy)}）`, outP, markPixel(s, 3)),
+        ) +
+        row(
+          photo(`Sobel 梯度（G=${abs(sGx) + abs(sGy)}）`, outS, markPixel(s, 3)),
+          photo(`拉普拉斯 4 邻域（∇²f=${lap}）`, outL, markPixel(s, 3)),
+        ) +
+        note(
+          `坐标 (${s.x}, ${s.y})`,
+          `Prewitt G = <b>${abs(pGx) + abs(pGy)}</b>`,
+          `Sobel G = <b>${abs(sGx) + abs(sGy)}</b>`,
+          `拉普拉斯 ∇²f = <b>${lap}</b>`,
+        )
+      );
+    }
     if (s.view === '2D 三层联动') {
       let base = getImage('建筑'),
         noisy = s.p > 0 ? noise(base, '高斯', s.p) : base,
@@ -493,9 +641,9 @@ lesson('4-1', '边缘检测与空域锐化（一阶与二阶微分）', {
           sharp = clamp(v[4] - lap);
         info = { isGrad: false, v, kl, lap, sharp };
       }
-      s._e2d = info;
+      rt(s).e2d = info;
       let patchPanel = panel(
-        `② 当前 3×3 邻域 · (${s.x}, ${s.y})`,
+        `当前 3×3 邻域 · (${s.x}, ${s.y})`,
         matrix(v, 3, 40, 12, 60, (i) =>
           isGrad
             ? info.kx[i] > 0
@@ -520,9 +668,9 @@ lesson('4-1', '边缘检测与空域锐化（一阶与二阶微分）', {
         228,
       );
       let topRow = row(
-        photo(s.p > 0 ? `① 含噪输入（σ=${s.p}）· 点选边缘` : '① 原始输入 · 点选边缘', noisy, markPixel(s, 3)),
+        photo(s.p > 0 ? `含噪输入（σ=${s.p}）· 点选边缘` : '原始输入 · 点选边缘', noisy, markPixel(s, 3)),
         patchPanel,
-        photo(`③ 直接 ${s.op} 输出`, rawOut, markPixel(s, 3)),
+        photo(`直接 ${s.op} 输出`, rawOut, markPixel(s, 3)),
       );
       let smoothRow = '';
       if (s.p > 0) {
@@ -530,7 +678,7 @@ lesson('4-1', '边缘检测与空域锐化（一阶与二阶微分）', {
           cleanOut = edge2d(smooth, s.op);
         smoothRow = row(
           photo('先 3×3 高斯平滑去噪', smooth, markPixel(s, 3)),
-          photo(`先平滑再 ${s.op}（噪点大幅消退）`, cleanOut, markPixel(s, 3)),
+          photo(`先平滑再 ${s.op}（噪点明显减弱）`, cleanOut, markPixel(s, 3)),
         );
       }
       return (
@@ -552,7 +700,7 @@ lesson('4-1', '边缘检测与空域锐化（一阶与二阶微分）', {
       );
     }
 
-    // 1D profile view (with FIXED ramp 2nd-derivative annotations!)
+    // 1D profile view (with ramp 2nd-derivative annotations)
     let R = rng(),
       a = seq(81, (i) => {
         let x = i - 40;
@@ -570,7 +718,7 @@ lesson('4-1', '边缘检测与空域锐化（一阶与二阶微分）', {
       }),
       b = a.map((v, i) => (a[i + 1] ?? v) - v),
       c = b.map((v, i) => v - (b[i - 1] ?? v));
-    s._e1d = { a, b, c };
+    rt(s).e1d = { a, b, c };
     let width = matchMedia('(max-width:680px)').matches ? 360 : 680,
       px = (idx) => 105 + ((width - 120) * idx) / 80;
     const annot = (i) => {
@@ -616,34 +764,42 @@ lesson('4-1', '边缘检测与空域锐化（一阶与二阶微分）', {
     );
   },
   narrate: (s) => {
+    if (s.view === '三算子同图对比') {
+      let { pG, sG, lap } = rt(s).eComp;
+      return `在相同坐标 (${s.x}, ${s.y})${s.p > 0 ? `（含 σ=${s.p} 高斯噪声）` : ''}下同步对比：Prewitt 梯度为 <b>${pG}</b>，Sobel 因中心行/列权重由 1 增至 2 响应为 <b>${sG}</b>（抑噪较强但边缘略宽），二阶拉普拉斯响应为 <b>${lap}</b>（各向同性，但对随机噪声敏感度明显高于一阶算子）。`;
+    }
     if (s.view === '2D 三层联动') {
-      let info = s._e2d;
+      let info = rt(s).e2d;
       if (info.isGrad) {
         let dir =
           info.g < 25
-            ? '两方向灰度差都很小，当前点大概率位于<b>平坦区域</b>，而非边缘。'
+            ? '两方向灰度差均较小，当前点位于<b>平坦区域</b>。'
             : abs(info.gx) > abs(info.gy) * 1.6
-              ? `纵向差 |Gₓ|=${abs(info.gx)} 远大于横向差 |Gᵧ|=${abs(info.gy)} → 说明上下明暗反差剧烈、左右相近，该点位于一条<b>近似水平的边缘</b>上！`
+              ? `纵向差 |Gₓ|=${abs(info.gx)} 显著大于横向差 |Gᵧ|=${abs(info.gy)}，说明上下明暗变化剧烈、左右相近，该点位于一条<b>近似水平的边缘</b>上。`
               : abs(info.gy) > abs(info.gx) * 1.6
-                ? `横向差 |Gᵧ|=${abs(info.gy)} 远大于纵向差 |Gₓ|=${abs(info.gx)} → 说明左右明暗反差剧烈、上下相近，该点位于一条<b>近似竖直的边缘</b>上！`
-                : `Gₓ=${info.gx} 与 Gᵧ=${info.gy} 均较大 → 该点位于<b>斜向边缘或角点</b>处。`;
-        return `当前 3×3 邻域经 <b>${s.op}</b> 计算得 Gₓ=${info.gx}、Gᵧ=${info.gy}，合成梯度强度 <b>${info.g}</b>。${dir}${s.p > 0 ? ' 对比下排：先做 3×3 高斯平滑再求梯度，噪声假边缘明显减少。' : ''}`;
+                ? `横向差 |Gᵧ|=${abs(info.gy)} 显著大于纵向差 |Gₓ|=${abs(info.gx)}，说明左右明暗变化剧烈、上下相近，该点位于一条<b>近似竖直的边缘</b>上。`
+                : `Gₓ=${info.gx} 与 Gᵧ=${info.gy} 均较大，该点位于<b>斜向边缘或角点</b>处。`;
+        return `当前 3×3 邻域经 <b>${s.op}</b> 计算得 Gₓ=${info.gx}、Gᵧ=${info.gy}，合成梯度强度 <b>${info.g}</b>。${dir}${s.p > 0 ? ' 对比下排可见：先做 3×3 高斯平滑再求梯度，噪声引起的虚假边缘明显减少。' : ''}`;
       }
-      return `当前 3×3 邻域经 <b>${s.op}</b> 得二阶响应 ∇²f = <b>${info.lap}</b>。${s.op === '拉普拉斯锐化' ? `原像素 ${info.v[4]} 减去负拉普拉斯后变为 <b>${info.sharp}</b>，在明暗交界处自动拉大反差。` : '二阶算子对所有方向一视同仁（各向同性），但只要调大噪声 σ，随机抖动会被拉普拉斯成倍放大，必须先高斯平滑再检测。'}`;
+      return `当前 3×3 邻域经 <b>${s.op}</b> 得二阶响应 ∇²f = <b>${info.lap}</b>。${s.op === '拉普拉斯锐化' ? `原像素 ${info.v[4]} 减去拉普拉斯响应后变为 <b>${info.sharp}</b>，在明暗交界处增强局部反差。` : '二阶算子具有各向同性，但在噪声 σ 较大时会成倍放大随机抖动，实际工程中通常先高斯平滑再做二阶检测。'}`;
     }
-    let { a, b, c } = s._e1d,
+    let { a, b, c } = rt(s).e1d,
       k = s.k;
     if (s.p > 0)
-      return `<span class="warn">叠加 σ=${s.p} 噪声后</span>：原曲线的轻微毛刺经一次求差已经变大，再求一次差（红线）几乎被剧烈正负震荡淹没，制造大量虚假过零点——这就是为什么二阶算子极怕噪声！`;
+      return `<span class="warn">叠加 σ=${s.p} 噪声后</span>：原始曲线的细小毛刺经一阶求差被放大，再求二阶差分（红线）产生大量剧烈正负震荡与虚假过零点，体现了二阶微分对噪声的敏感性。`;
     if (s.type === '斜坡')
-      return `注意观察<b>斜坡边缘与理想阶跃的本质区别</b>：在斜坡段内部，灰度匀速上升，所以一阶导数是一段恒定正平台，而<b>二阶导数在斜坡内部整段恒为 0</b>，只在斜坡起点出现一个正峰、在终点出现一个负峰！因此绝不能误以为“只要二阶导等于 0 就是边缘中心”。当前探针处 f=${a[k]}，Δf=${b[k]}，Δ²f=${c[k]}。`;
+      return `注意观察<b>斜坡边缘与理想阶跃的区别</b>：斜坡段内部灰度匀速上升，一阶导数为恒定正平台，而<b>二阶导数在斜坡内部整段恒为 0</b>，仅在斜坡起点出现正峰、在终点出现负峰。因此不能认为只要二阶导等于 0 就是边缘中心。当前探针处 f=${a[k]}，Δf=${b[k]}，Δ²f=${c[k]}。`;
     if (s.type === '阶跃')
-      return `理想阶跃在跳变处：一阶差分出现单一高尖峰（定位边缘），二阶差分在暗侧取正、亮侧取负形成清晰的<b>过零点</b>。当前探针处 f=${a[k]}，Δf=${b[k]}，Δ²f=${c[k]}。`;
-    return `当前为「${s.type}」边缘，探针位置 ${k} 处 f=${a[k]}，Δf=${b[k]}，Δ²f=${c[k]}。对比不同边缘形状，理解细线/屋顶与阶跃响应的差别。`;
+      return `理想阶跃在跳变位置处：一阶差分呈现单一峰值，二阶差分在暗侧取正、亮侧取负，形成清晰的<b>过零点</b>。当前探针处 f=${a[k]}，Δf=${b[k]}，Δ²f=${c[k]}。`;
+    return `当前为「${s.type}」边缘，探针位置 ${k} 处 f=${a[k]}，Δf=${b[k]}，Δ²f=${c[k]}。可切换不同边缘形状比较一阶与二阶差分响应特征。`;
   },
   calcDetail: (s) => {
-    if (s.view !== '2D 三层联动') return '<div class="calc">切回「2D 三层联动」视图即可查看所选边缘点的完整 3×3 乘加展开。</div>';
-    let info = s._e2d;
+    if (s.view === '三算子同图对比') {
+      let c = rt(s).eComp;
+      return `<div class="calc">同一 3×3 邻域 [${c.v.join(', ')}]：Prewitt = |${c.pGx}|+|${c.pGy}| = <b>${c.pG}</b>；Sobel = |${c.sGx}|+|${c.sGy}| = <b>${c.sG}</b>；拉普拉斯 4 邻域 = <b>${c.lap}</b></div>`;
+    }
+    if (s.view !== '2D 三层联动') return '<div class="calc">切回「2D 三层联动」或「三算子同图对比」即可查看所选边缘点的完整 3×3 乘加展开。</div>';
+    let info = rt(s).e2d;
     if (info.isGrad) {
       let ex = info.v.map((x, i) => (info.kx[i] ? `${x}×(${info.kx[i]})` : '')).filter(Boolean).join(' + ');
       let ey = info.v.map((x, i) => (info.ky[i] ? `${x}×(${info.ky[i]})` : '')).filter(Boolean).join(' + ');
@@ -688,28 +844,68 @@ lesson('4-2', '大津阈值法（Otsu）与全局分割局限', {
       ],
     },
   ],
-  overview: (s) =>
-    pipelineSvg(
-      [
-        { id: '0', tag: 'STEP 1', title: '统计直方图', sub: '只看灰度分布' },
-        { id: '1', tag: 'STEP 2', title: '按 t 分两组', sub: 'C₁(≤t) / C₂(>t)' },
-        { id: '2', tag: 'STEP 3', title: '算类间方差', sub: 'w₁w₂(μ₁−μ₂)²' },
-        { id: '3', tag: 'STEP 4', title: '取最大 t*', sub: '输出二值分割' },
-      ],
-      s.stage,
-      'Otsu 算法流程',
-    ),
+  overview: (s) => {
+    const nodes = [
+      { id: '0', tag: 'STEP 1', title: '统计直方图', sub: '双峰灰度分布' },
+      { id: '1', tag: 'STEP 2', title: '按 t 分两组', sub: 'C₁(≤t) / C₂(>t)' },
+      { id: '2', tag: 'STEP 3', title: '算类间方差', sub: 'σ²B = w₁w₂(μ₁−μ₂)²' },
+      { id: '3', tag: 'STEP 4', title: '取最优 t*', sub: '输出二值分割' },
+    ];
+    if (isNarrowScreen()) return mobileStepperHtml(nodes, s.stage);
+    // Graphical textbook Otsu overview SVG (histogram -> split -> variance peak -> binary output)
+    const card = (id, x, w, title, sub, graphic) => {
+      let on = String(s.stage) === id;
+      return `<g class="flownode${on ? ' active' : ''}" data-stage="${id}" role="button" tabindex="0" style="cursor:pointer">${box(x, 8, w, 92, on ? pale : white, on ? blue : '#b9c6d8', on ? 2 : 1.25, 4)}${graphic}${txt(x + w / 2, 74, title, on ? blue : ink, 12.5, 'middle', sans, 'font-weight="600"')}${txt(x + w / 2, 90, sub, on ? blue : gray, 10.5, 'middle', sans)}</g>`;
+    };
+    const miniHist = (x0, split) => {
+      const bars = [4, 14, 28, 34, 22, 7, 2, 2, 6, 20, 32, 28, 12, 4];
+      return (
+        bars
+          .map((h, i) => box(x0 + i * 9, 58 - h, 7, h, split ? (i < 7 ? '#64748b' : '#60a5fa') : '#94a3b8'))
+          .join('') +
+        line(x0 - 2, 58, x0 + 128, 58, gray, 1) +
+        (split ? line(x0 + 62, 18, x0 + 62, 58, blue, 1.8, '3 2') + txt(x0 + 30, 22, 'C₁', '#475569', 10, 'middle', mono) + txt(x0 + 96, 22, 'C₂', blue, 10, 'middle', mono) : '')
+      );
+    };
+    const miniCurve = (x0) =>
+      box(x0 + 44, 18, 28, 40, '#dcfce7') +
+      path(
+        [[x0, 56], [x0 + 20, 48], [x0 + 44, 22], [x0 + 72, 22], [x0 + 96, 46], [x0 + 120, 56]],
+        blue,
+        1.8,
+      ) +
+      line(x0, 56, x0 + 122, 56, gray, 1) +
+      line(x0 + 44, 18, x0 + 44, 56, green, 1.4, '3 2') +
+      txt(x0 + 58, 15, '最大平台', green, 9.5);
+    const miniBin = (x0) =>
+      box(x0 + 16, 16, 88, 42, '#1e293b', gray, 1, 2) +
+      dotAt(x0 + 42, 37, 12, white) +
+      dotAt(x0 + 78, 37, 12, white);
+    let g =
+      card('0', 10, 178, '统计直方图', '灰度频数分布', miniHist(36, false)) +
+      arrow(188, 54, 214, 54, gray, 1.4, 6) +
+      card('1', 216, 178, '按阈值 t 分两组', 'C₁(≤t) / C₂(>t)', miniHist(242, true)) +
+      arrow(394, 54, 420, 54, gray, 1.4, 6) +
+      card('2', 422, 178, '求最大类间方差', '最优区间可能成段', miniCurve(450)) +
+      arrow(600, 54, 626, 54, gray, 1.4, 6) +
+      card('3', 628, 182, '输出二值分割', '前景白 / 背景黑', miniBin(659));
+    return svg(820, 108, g, 'Otsu 算法图形化全景流程');
+  },
   onStage: (s, id) => {
     s.stage = id;
     if (id === '3') s.mode = '自动最优';
-    if (id === '1') s.mode = '手动';
+    if (id === '1') {
+      s.mode = '手动';
+      if (s.scene === '双目标' && s.p === 0 && s.t >= 77 && s.t <= 162) s.t = 55;
+    }
   },
   guide:
-    '上排依次为<b>原图</b>、<b>按当前阈值 t 染色的直方图</b>（深灰=暗组 C₁，浅蓝=亮组 C₂，绿虚线=最佳 t*）与<b>二值分割结果</b>；下排左图同步画出了<b>类间方差 σ²_B（蓝实线，越高越好）</b>与<b>类内方差 σ²_w（红虚线，越低越好）</b>，可见两者此消彼长、最高点与最低点严格对齐同一阈值 t*！',
+    '上排为原图、按阈值 t 分色的直方图（深灰=C₁，浅蓝=C₂，绿色阴影=等价最优区间）与二值结果；下排对照类间方差 σ²_B（蓝实线）与类内方差 σ²_w（红虚线）。注意观察双峰之间的空谷区间：凡落入绿色最优区间的阈值都能获得完全相同的最大类间方差。',
   presets: [
-    { label: '均匀光照 + 自动最优 t*（完美分割）', state: { mode: '自动最优', scene: '双目标', p: 0, t: 120, stage: '3' } },
-    { label: '手动阈值偏左（看目标与背景混杂）', state: { mode: '手动', scene: '双目标', p: 0, t: 85, stage: '1' } },
-    { label: '强光照不均 → 看全局阈值必然失效', state: { mode: '自动最优', scene: '双目标', p: 185, t: 125, stage: '3' } },
+    { label: '均匀光照 · 自动最优 t*', state: { mode: '自动最优', scene: '双目标', p: 0, t: 77, stage: '3' } },
+    { label: '等价最优区间内（t=120，零误分）', state: { mode: '手动', scene: '双目标', p: 0, t: 120, stage: '2' } },
+    { label: '手动偏离区间（t=55，出现误分）', state: { mode: '手动', scene: '双目标', p: 0, t: 55, stage: '1' } },
+    { label: '强光照不均 · 全局阈值失效', state: { mode: '自动最优', scene: '双目标', p: 185, t: 125, stage: '3' } },
     { label: '真实共享照片测试', state: { mode: '自动最优', scene: '共享图像', p: 60, t: 125, stage: '3' } },
   ],
   controls: [
@@ -730,16 +926,21 @@ lesson('4-2', '大津阈值法（Otsu）与全局分割局限', {
     },
   },
   params: [
-    { key: 't', name: '阈值 t', meaning: '划分暗组 C₁（≤ t）和亮组 C₂（> t）的灰度分界线', effect: '拖动时蓝线左右移动，偏离绿虚线 t* 后类间方差下降、分错像素变多', watch: '中图直方图分色界线与右图二值分割结果' },
-    { key: 'p', name: '左右光照梯度', meaning: '模拟从左到右逐渐变亮的不均匀光照', effect: '拉大后左圆变暗、右侧背景变亮，直方图双峰合并，全局阈值失效', watch: '直方图双峰消失过程与右图左圆丢失/右背景发白' },
+    { key: 't', name: '阈值 t', meaning: '划分暗组 C₁（≤ t）和亮组 C₂（> t）的灰度分界线', effect: '在绿色最优区间内移动不改变分割结果；偏离该区间后类间方差下降、误分像素增多', watch: '中图绿色区间阴影与右图二值分割结果' },
+    { key: 'p', name: '左右光照梯度', meaning: '模拟从左到右逐渐变亮的不均匀光照', effect: '拉大后左圆变暗、右侧背景变亮，直方图双峰合并，全局阈值难以分离', watch: '直方图双峰消失过程与右图左圆丢失/右背景发白' },
   ],
   draw: (s) => {
     let a = s.scene === '双目标' ? uneven(s.p) : getImage(),
       h = hist(a),
-      { best, between: b, within: w, total } = otsu(h),
+      { best, bestMin, bestMax, between: b, within: w, total } = otsu(h),
       t = s.mode === '手动' ? s.t : best,
-      ratio = w.map((v, i) => (v > 1e-7 ? b[i] / v : 0));
-    s._ot = { t, best, b: b[t], w: w[t], total, r: w[t] > 1e-7 ? ratio[t] : 0 };
+      ratio = w.map((v, i) => (v > 1e-7 ? b[i] / v : 0)),
+      hasPlateau = bestMax > bestMin,
+      inPlateau = t >= bestMin && t <= bestMax,
+      diffPx = sum(a.map((v) => +((v > t) !== (v > best))));
+    rt(s).ot = { t, best, bestMin, bestMax, hasPlateau, inPlateau, diffPx, b: b[t], bOpt: b[best], w: w[t], total };
+    let optBand = hasPlateau ? [[bestMin, bestMax, '#dcfce799', `最优区间 ${bestMin}～${bestMax}`, green]] : [],
+      optBandQuiet = hasPlateau ? [[bestMin, bestMax, '#dcfce799', '', green]] : [];
     return (
       row(
         photo('输入图像', a),
@@ -750,8 +951,9 @@ lesson('4-2', '大津阈值法（Otsu）与全局分割局限', {
             probe: t,
             h: 226,
             hit: 't',
+            bands: optBand,
             barColor: (i) => (i <= t ? '#64748b' : '#93c5fd'),
-            vlines: t !== best ? [[best, green, `t*=${best}`, '4 3']] : [],
+            vlines: !inPlateau ? [[best, green, `t*=${best}`, '4 3']] : [],
           }),
           300,
           228,
@@ -769,7 +971,8 @@ lesson('4-2', '大津阈值法（Otsu）与全局分割局限', {
             {
               probe: t,
               hit: 't',
-              vlines: [[best, green, `最优 t*=${best}`, '4 3', 'bottom']],
+              bands: optBandQuiet,
+              vlines: [[best, green, hasPlateau ? `t*∈[${bestMin},${bestMax}]` : `最优 t*=${best}`, '4 3', 'bottom']],
               legendItems: [
                 ['类间 σ²B', blue],
                 ['类内 σ²w', red, '6 3'],
@@ -781,27 +984,34 @@ lesson('4-2', '大津阈值法（Otsu）与全局分割局限', {
         ),
         panel(
           '分离度比值 σ²B / σ²w（越高越好）',
-          plot([[ratio, green]], { probe: t, hit: 't', vlines: [[best, green, `t*=${best}`, '4 3']] }),
+          plot([[ratio, green]], {
+            probe: t,
+            hit: 't',
+            bands: optBandQuiet,
+            vlines: [[best, green, hasPlateau ? `最优[${bestMin},${bestMax}]` : `t*=${best}`, '4 3', 'bottom']],
+          }),
           300,
           196,
         ),
       ) +
       note(
-        `最佳阈值 t* = <b>${best}</b>`,
-        `当前 t = ${t}`,
+        hasPlateau ? `等价最优区间 <b>[${bestMin}, ${bestMax}]</b>` : `最佳阈值 t* = <b>${best}</b>`,
+        `当前 t = ${t}（与最优分类差异 <b>${diffPx}</b> 像素）`,
         `<span style="color:${blue}">σ²B = ${fix(b[t])}</span>`,
         `<span style="color:${red}">σ²w = ${fix(w[t])}</span>`,
-        `σ²B + σ²w = ${fix(total)}（恒定）`,
+        `σ²B + σ²w = ${fix(total)}`,
       )
     );
   },
   narrate: (s) => {
-    let { t, best, b, w, total } = s._ot;
+    let { t, best, bestMin, bestMax, hasPlateau, inPlateau, diffPx, b, bOpt, w, total } = rt(s).ot;
     if (s.scene === '双目标' && s.p >= 120)
-      return `<span class="warn">全局阈值法的致命局限出现了！</span> 光照梯度高达 ${s.p} → 左侧目标的灰度甚至比右侧背景还要暗 → Otsu 只看全图直方图（不含像素坐标），即便算出数学上最优的 t* = <b>${best}</b>，也必然把左侧暗目标错当成背景、把右侧亮背景错当成目标！这正是第 4.4 节局部 LCV 模型要解决的问题。`;
-    if (t === best)
-      return `<span class="ok">命中大津最佳阈值 t* = ${best}</span>：此时类间方差达到峰值 σ²B = <b>${fix(b)}</b>，同时类内方差降到谷底 σ²w = <b>${fix(w)}</b>（两者之和恒等于总方差 ${fix(total)}），目标与背景分离最干净。`;
-    return `当前手动阈值 t = <b>${t}</b> 偏离了最优阈值 t* = ${best} → 类间方差 σ²B 降至 ${fix(b)}、类内方差 σ²w 升至 ${fix(w)}，观察右图可见部分像素被误分。试把蓝线拖到绿虚线 t* 处验证。`;
+      return `<span class="warn">全局阈值的固有局限：</span> 光照梯度达 ${s.p} 时，左侧目标的灰度反而低于右侧背景。Otsu 仅依据全图灰度直方图选阈值（不包含空间坐标），即便取数学最优的 t* = <b>${best}</b>，仍会把左侧暗目标判成背景、把右侧亮背景判成目标。此类场景需借助第 4.4 节局部区域分割（LCV）。`;
+    if (inPlateau && hasPlateau)
+      return `<span class="ok">当前阈值 t = ${t} 落在等价最优区间 [${bestMin}, ${bestMax}] 内。</span> 两个灰度峰之间（${bestMin + 1}～${bestMax}）没有像素分布，因此阈值在该绿色区间内任意移动，都不会改变任何像素的分类（差异像素为 <b>0</b>），类间方差始终保持最大值 <b>${fix(b)}</b>。这说明 Otsu 的最优阈值不一定唯一。`;
+    if (inPlateau)
+      return `<span class="ok">命中大津最优阈值 t* = ${best}</span>：此时类间方差达到峰值 σ²B = <b>${fix(b)}</b>，类内方差降至谷底 σ²w = <b>${fix(w)}</b>（两者之和恒等于总方差 ${fix(total)}）。`;
+    return `当前手动阈值 t = <b>${t}</b> 偏离了最优${hasPlateau ? `区间 [${bestMin}, ${bestMax}]` : `阈值 t* = ${best}`} → 类间方差 σ²B 由 ${fix(bOpt)} 降至 <b>${fix(b)}</b>、类内方差升至 ${fix(w)}，与最优分割相比共有 <b>${diffPx}</b> 个像素改变了分类归属。`;
   },
   formula: tex`\sigma_B^2(t)=w_1w_2(\mu_1-\mu_2)^2,\qquad \sigma_T^2=\sigma_w^2+\sigma_B^2,\qquad t^*=\arg\max_t \sigma_B^2(t)`,
   symbols: 'w₁、w₂ 为暗/亮两组像素占比（w₁+w₂=1）；μ₁、μ₂ 为两组灰度均值；σ²_T 为全图总方差。',
@@ -866,7 +1076,7 @@ function levelDraw(s) {
     }
   }
   const splitCount = phi(0, 0) > 0 ? 1 : 2;
-  s._lv = { t, saddle: phi(0, 0), splitCount };
+  rt(s).lv = { t, saddle: phi(0, 0), splitCount };
   return (
     row(
       panel('高一维水平集曲面 φ(x,y) 与 z=0 蓝截面', z + cut + pillTxt(324, 244, 'z = 0 平面', blue, 12, 'end'), 400, 305),
@@ -887,13 +1097,13 @@ lesson('4-3', '水平集方法与拓扑分裂', {
   stars: 2,
   kind: 'observe',
   hint: '点击播放或拖动「演化进度」，观察一圈岸线如何自然分裂成两圈',
-  why: '若直接用一串首尾相连的控制点去描摹物体边界（参数活动轮廓），当一个物体分裂成两个、或者两个合并成一个时，程序必须手工判断何时拆点、重新连线，非常繁琐。水平集方法换了一个极其聪明的思路：升一维来隐式表达轮廓。',
+  why: '若直接用一串首尾相连的控制点去描摹物体边界（参数活动轮廓），当一个物体分裂成两个、或者两个合并成一个时，程序必须手工判断何时拆点、重新连线，非常繁琐。水平集方法采用高一维曲面来隐式表达轮廓。',
   principle: [
     '把二维平面上的闭合曲线 C(t)，看作一个<b>三维连续曲面 φ(x, y, t) 与水平面 z = 0 的交线（零水平集）</b>：曲面高于 0 的内部算目标，低于 0 的外部算背景。',
-    '演化过程中，算法根本不直接搬运曲线上的点，而是平滑升降整张三维曲面 φ——就像水位漫过两座山峰之间的山脊，原本连成一圈的海岸线会自动、平滑地分裂成两圈！',
+    '演化过程中，算法不直接搬运曲线上的点，而是平滑升降整张三维曲面 φ——就像水位漫过两座山峰之间的山脊，原本连成一圈的闭合轮廓会自然、平滑地分裂成两圈。',
   ],
   guide:
-    '<b>左图</b>是三维水平集曲面 φ(x, y) 与浅蓝色的 z = 0 截面，深蓝粗线就是交线（零水平集）；<b>右图</b>是把交线投影到二维平面的俯视轮廓。把「演化进度」从 25 拖过 52，紧盯两峰之间的鞍点穿过蓝色截面那一刻！',
+    '左图是三维水平集曲面 φ(x, y) 与浅蓝色的 z = 0 截面，深蓝粗线为交线（零水平集）；右图是将交线投影到二维平面的俯视轮廓。把「演化进度」从 25 拖过 52，观察两峰之间的鞍点穿过蓝色截面的变化。',
   presets: [
     { label: '1 条闭合轮廓（两峰相连）', state: { t: 30, rot: 32 } },
     { label: '临界鞍点（即将断开）', state: { t: 50, rot: 32 } },
@@ -906,15 +1116,15 @@ lesson('4-3', '水平集方法与拓扑分裂', {
   play: cycle('t', 101),
   delay: 90,
   params: [
-    { key: 't', name: '演化进度', meaning: '等价于逐渐下压三维曲面（或抬升零水平面）', effect: '当两峰之间鞍点降到 z = 0 以下时，零水平集自然裂为两圈', watch: '左图两峰山脊与右图轮廓断开瞬间' },
-    { key: 'rot', name: '三维方位角', meaning: '旋转左侧三维曲面的观察视角', effect: '仅方便立体观察，不改变右图二维轮廓本身的位置', watch: '左图曲面立体形态' },
+    { key: 't', name: '演化进度', meaning: '等价于逐渐下压三维曲面（或抬升零水平面）', effect: '当两峰之间鞍点降到 z = 0 以下时，零水平集自然裂为两圈', watch: '左图两峰山脊与右图轮廓断开过程' },
+    { key: 'rot', name: '三维方位角', meaning: '旋转左侧三维曲面的观察视角', effect: '仅改变三维展示视角，不改变右图二维轮廓本身的位置', watch: '左图曲面立体形态' },
   ],
   draw: levelDraw,
   narrate: (s) => {
-    let { saddle, splitCount } = s._lv;
+    let { saddle, splitCount } = rt(s).lv;
     if (splitCount === 1)
-      return `当前两峰之间的中央鞍点高度 φ(0, 0) = <b>+${fix(saddle, 3)} > 0</b> → 仍露在 z = 0 截面之上 → 右图轮廓保持为 <b>1 条哑铃状闭合曲线</b>。继续向右拖「演化进度」，看鞍点沉入零面！`;
-    return `<span class="ok">拓扑分裂完成！</span> 中央鞍点已降至 φ(0, 0) = <b>${fix(saddle, 3)} < 0</b> → 整张曲面依然平滑连续，但零水平集自动裂成 <b>2 条独立闭合轮廓</b>，全程无需任何手工拆点或重连逻辑。`;
+      return `当前两峰之间的中央鞍点高度 φ(0, 0) = <b>+${fix(saddle, 3)} > 0</b>，仍高于 z = 0 截面，右图轮廓保持为 <b>1 条闭合曲线</b>。继续增大「演化进度」可观察鞍点降至零面以下。`;
+    return `<span class="ok">拓扑分裂完成：</span> 中央鞍点已降至 φ(0, 0) = <b>${fix(saddle, 3)} < 0</b>，曲面仍保持连续光滑，但零水平集自然裂成 <b>2 条独立闭合轮廓</b>，无需手工拆点或重连。`;
   },
   formula: tex`C(t)=\{(x,y):\phi(x,y,t)=0\}`,
   symbols: 'φ(x, y, t) 为高一维水平集函数，C(t) 为 t 时刻所有满足 φ = 0 的二维分割轮廓点集合。',
@@ -969,16 +1179,16 @@ lesson('4-4', 'CV 与 LCV 区域拟合对比', {
   stars: 2,
   kind: 'observe',
   hint: '增大光照梯度并推进迭代，对照全局 CV 何时崩坏、局部 LCV 如何稳稳扣出双圆',
-  why: '面对边缘模糊或有噪声的图像，基于区域统计的水平集模型（如 CV 模型）比依赖边缘梯度的方法更稳健。但它有一个致命假设：目标内部和背景内部各自灰度近似均匀——一旦存在强烈光照渐变（灰度不均匀），CV 模型就会彻底失效。',
+  why: '面对边缘模糊或有噪声的图像，基于区域统计的水平集模型（如 CV 模型）比依赖边缘梯度的方法更稳健。但它假设目标内部与背景内部各自灰度近似均匀——一旦存在明显光照渐变（灰度不均匀），CV 模型就会出现分割失真。',
   principle: [
     {
       ul: [
-        '<b>CV（Chan-Vese）区域型模型</b>：用全图目标均值 c₁ 和全图背景均值 c₂ 去拟合整幅图像。在均匀光照下效果极好；但在左暗右亮的渐变光照下，左侧阴影里的目标甚至比右侧背景还暗，全图均值会把它判成背景。',
-        '<b>LCV（Local Chan-Vese）混合型模型</b>：在全局保真项 E_global 之外叠加<b>局部保真项 λ·E_local</b>。只要窗口足够小，局部范围内的光照就近似均匀——阴影里的目标虽然全局看很暗，但比它紧邻的局部背景依然更亮，从而被准确抠出！',
+        '<b>CV（Chan-Vese）区域型模型</b>：用全图目标均值 c₁ 和全图背景均值 c₂ 去拟合整幅图像。在均匀光照下效果良好；但在左暗右亮的渐变光照下，左侧阴影里的目标甚至比右侧背景还暗，全图均值会将其误判为背景。',
+        '<b>LCV（Local Chan-Vese）混合型模型</b>：在全局保真项 E_global 之外叠加<b>局部保真项 λ·E_local</b>。在足够小的局部窗口内光照近似均匀——阴影里的目标虽然全局较暗，但比紧邻的局部背景更亮，因此能够被正确分离。',
       ],
     },
     {
-      note: '<b>数值直觉</b>：假设阴影里某目标像素灰度为 90。全图看：目标均值 160、背景均值 70，90 离 70 更近 → CV 错判为背景；局部看：附近目标均值 95、附近背景均值 40，90 离 95 近得多 → LCV 加入局部项后立刻翻盘判为目标！',
+      note: '<b>数值示例</b>：假设阴影里某目标像素灰度为 90。全图看：目标均值 160、背景均值 70，90 更接近 70，CV 将其判为背景；局部看：附近目标均值 95、附近背景均值 40，90 更接近 95，LCV 加入局部项后将其正确判为目标。',
     },
   ],
   guide:
@@ -1011,7 +1221,7 @@ lesson('4-4', 'CV 与 LCV 区域拟合对比', {
       return `第 0 步：CV 与 LCV 使用<b>完全相同的初始轮廓</b>（两圆内部小圆）。点击「下一步」或「播放」，观察两种保真能量怎样把轮廓推向不同归宿。`;
     if (s.a >= 90)
       return `光照梯度达到 <b>${s.a}</b> → <span class="warn">中图全局 CV 失效</span>：右侧背景太亮被并入目标，左侧目标太暗被吞进背景；<span class="ok">右图 LCV 凭借局部保真项</span>，在每个小窗口内只需比较“局部目标是否比局部背景亮”，成功完整分离两个圆形目标。`;
-    return `光照梯度较弱（${s.a}），两圆灰度相近，因此中图 CV 与右图 LCV 都能准确分割。把「光照不均匀梯度」拉到 140 立即见证两者的分水岭！`;
+    return `光照梯度较弱（${s.a}），两圆灰度相近，因此中图 CV 与右图 LCV 都能准确分割。增大「光照不均匀梯度」至 140 可观察两者的明显差异。`;
   },
   formula: tex`E_{\rm fit}=E_{\rm global}+\lambda E_{\rm local}`,
   symbols: 'E_global 用全图内外均值计算拟合误差，E_local 用局部窗口内外均值计算拟合误差，λ 调节局部保真项比重。',

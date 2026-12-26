@@ -110,7 +110,7 @@ lesson('6-1', '二维傅里叶变换与频谱核心概念', {
     },
   ],
   guide:
-    '<b>「单频条纹与中心化」</b>：左图是二维余弦条纹，中图是整幅对数幅度谱（可切「中心化 / 原始排列」对比四角 vs 中心），右图放大零频邻域供直接拖动蓝点 (u, v)。<br><b>「低频→高频重建照片」</b>：中图蓝圈内是保留的低频、<b>浅红遮罩是被丢弃的高频</b>，拖动保留半径 D 从 0 拉到 91，亲眼看照片如何从“一片平均灰”长出“粗轮廓”再长出“锐利细节”！',
+    '「单频条纹与中心化」：左图是二维余弦条纹，中图是整幅对数幅度谱（可切换中心化与原始排列），右图放大零频邻域供直接拖动蓝点 (u, v)。<br>「照片低频→高频重建」：中图蓝圈内为保留的低频、浅红遮罩为被截断的高频，拖动半径 D 从 0 增至 91，可观察照片由平均灰度逐步恢复粗轮廓与锐利细节。',
   presets: [
     { label: '单频斜条纹 · (3, 5) 中心化', state: { view: '单频条纹与中心化', u: 3, v: 5, phase: 0, b: 128, center: '中心化' } },
     { label: '取消中心化 → 看零频跳回四角', state: { view: '单频条纹与中心化', u: 3, v: 5, phase: 0, b: 128, center: '原始排列' } },
@@ -153,7 +153,7 @@ lesson('6-1', '二维傅里叶变换与频谱核心概念', {
         `<rect x="20" y="3" width="220" height="220" fill="#dc2626" opacity="0.28" mask="url(#m61)"/>` +
         (rPx > 0 ? dotAt(130, 113, rPx, 'none', '#60a5fa', 1.8) : dotAt(130, 113, 3, '#60a5fa')) +
         pillTxt(130, 18, `蓝圈内保留 / 浅红区丢弃（D=${s.d}）`, '#1e3a8a', 11);
-      s._rec = { kept, pct: (100 * kept) / (N * N), avg: mean(g), err };
+      rt(s).rec = { kept, pct: (100 * kept) / (N * N), avg: mean(g), err };
       return (
         row(
           photo('原始图像 f', a),
@@ -202,7 +202,7 @@ lesson('6-1', '二维傅里叶变换与频谱核心概念', {
       );
     let jPos = ((N + s.u) % N) * N + ((N + s.v) % N),
       jNeg = ((N - s.u) % N) * N + ((N - s.v) % N);
-    s._ft = {
+    rt(s).ft = {
       dc: f[0][0] / (N * N),
       re: f[0][jPos] / (N * N),
       im: f[1][jPos] / (N * N),
@@ -211,9 +211,9 @@ lesson('6-1', '二维傅里叶变换与频谱核心概念', {
     };
     return (
       row(
-        photo('① 空间域余弦条纹 · 128×128', a),
-        photo(`② 对数幅度谱（${s.center}）`, q, '', true),
-        photo('③ 零频邻域（拖动蓝色频率点）', zoom, pts + zone('freq', 26, 9, 208, 208, 'grab'), true),
+        photo('空间域余弦条纹 · 128×128', a),
+        photo(`对数幅度谱（${s.center}）`, q, '', true),
+        photo('零频邻域（拖动蓝色频率点）', zoom, pts + zone('freq', 26, 9, 208, 208, 'grab'), true),
       ) +
       note(
         `共轭频点 ±(${s.u}, ${s.v})`,
@@ -224,14 +224,14 @@ lesson('6-1', '二维傅里叶变换与频谱核心概念', {
   },
   narrate: (s) => {
     if (s.view === '照片低频→高频重建') {
-      let { kept, pct, avg, err } = s._rec;
+      let { kept, pct, avg, err } = rt(s).rec;
       if (s.d === 0)
-        return `保留半径 D = <b>0</b> → 仅剩中心 <b>1 个直流点 F(0,0)</b> → 逆变换重建出整张均匀灰块，每个像素都等于原图平均灰度 <b>${fix(avg, 1)}</b>！`;
+        return `保留半径 D = <b>0</b>，仅剩中心 <b>1 个直流点 F(0,0)</b>，逆变换重建出均匀灰平面，每个像素均等于原图平均灰度 <b>${fix(avg, 1)}</b>。`;
       if (s.d <= 12)
-        return `只保留中心极小一圈（半径 D = <b>${s.d}</b>，仅占全谱 <b>${fix(pct, 1)}%</b> 的 ${kept} 个低频点）→ 人物与背景的大轮廓已经清晰成型，但细部发丝与锐利边界（藏在浅红丢弃区的高频里）全部变糊（MSE = ${fix(err, 1)}）。`;
-      return `半径增至 D = <b>${s.d}</b>（保留 ${kept} 个频点，占比 ${fix(pct, 1)}%）→ 越来越多外围高频条纹叠加进来，边缘迅速锐化，MSE 降至 <b>${fix(err, 1)}</b>。`;
+        return `仅保留中心小半径（D = <b>${s.d}</b>，占全谱 <b>${fix(pct, 1)}%</b> 的 ${kept} 个低频点），人物与背景的主要轮廓已基本成型，而位于浅红丢弃区的高频边缘细节明显模糊（MSE = ${fix(err, 1)}）。`;
+      return `半径增至 D = <b>${s.d}</b>（保留 ${kept} 个频点，占比 ${fix(pct, 1)}%），更多外围高频条纹参与叠加，边缘逐渐清晰，MSE 降至 <b>${fix(err, 1)}</b>。`;
     }
-    let { dc, re, im, imNeg, period } = s._ft;
+    let { dc, re, im, imNeg, period } = rt(s).ft;
     if (!s.u && !s.v)
       return `当前 (u, v) = <b>(0, 0)</b>，只有一个零频直流分量 → 空间域退化为灰度处处为 <b>${fix(dc)}</b> 的纯色平面，没有明暗起伏。`;
     return `频率坐标 (${s.u}, ${s.v}) 与其共轭点 (${-s.u}, ${-s.v}) 的复系数分别为 <b>${fix(re)} ${im < 0 ? '−' : '+'} ${fix(abs(im))}j</b> 与 <b>${fix(re)} ${imNeg < 0 ? '−' : '+'} ${fix(abs(imNeg))}j</b>（实部相等、虚部互为相反数，逆变换相加后虚部刚好抵消得实数灰度） → 在空间域合成出间距 <b>${fix(period)} 像素</b>、且与原点连线垂直的条纹。${s.center === '原始排列' ? '<span class="warn">注意中图：未中心化时，零频和这对低频点躲在四个角落里！</span>' : ''}`;
@@ -311,11 +311,11 @@ lesson('6-2', '幅度谱、相位谱与平移性质', {
       da = amp(fft2(original)),
       db = amp(f),
       ampDiff = max(...da.map((x, i) => abs(x - db[i]))) / (N * N);
-    s._ap = { ampDiff, nameA: source || '摄影师' };
+    rt(s).ap = { ampDiff, nameA: source || '摄影师' };
     const reconstruct = (u, v) => norm(hybrid(u, swap ? v : u, s.mode, s.noise / 100));
     const phaseImg = (u) => shift(u[0].map((v, i) => 127.5 + (127.5 * Math.atan2(u[1][i], v)) / PI));
     return (
-      row(photo('图 A · ' + s._ap.nameA, a), photo('A · 对数幅度谱 |F(u,v)|', spec(f)), photo('A · 相位谱 φ(u,v)', phaseImg(f))) +
+      row(photo('图 A · ' + rt(s).ap.nameA, a), photo('A · 对数幅度谱 |F(u,v)|', spec(f)), photo('A · 相位谱 φ(u,v)', phaseImg(f))) +
       row(
         photo('图 B · ' + s.b, b),
         photo(swap ? '幅度 A + 相位 B' : `重建 A（${s.mode}）`, reconstruct(f, g)),
@@ -325,17 +325,18 @@ lesson('6-2', '幅度谱、相位谱与平移性质', {
     );
   },
   narrate: (s) => {
+    let { ampDiff, nameA } = rt(s).ap;
     if (s.offset > 0)
-      return `图 A 向右循环平移了 <b>${s.offset} 像素</b>，但幅度谱变化仅为 <b>${s._ap.ampDiff.toExponential(2)}</b>（理论严格为 0）→ 印证了<b>二维傅里叶平移性质</b>：空域平移只改相位、不改幅度！`;
+      return `图 A 向右循环平移了 <b>${s.offset} 像素</b>，但幅度谱变化仅为 <b>${ampDiff.toExponential(2)}</b>（理论值为 0），符合<b>二维傅里叶平移性质</b>：空域循环平移只改变相位谱，不改变幅度谱。`;
     if (s.mode === '交换相位')
-      return `<span class="ok">震撼现象</span>：下中图明明使用的是「${s._ap.nameA}」的全部能量幅度，只换上了「${s.b}」的相位，重建出来却清清楚楚是<b>「${s.b}」的轮廓</b>！反之亦然——说明图像的空间结构与边缘位置几乎完全由相位谱决定。`;
+      return `<span class="ok">幅相交换现象：</span>下中图使用「${nameA}」的幅度谱与「${s.b}」的相位谱，重建结果呈现出<b>「${s.b}」的主要轮廓</b>；下右图则呈现「${nameA}」的轮廓。这说明图像的空间轮廓与边缘位置主要由相位谱承载。`;
     if (s.mode === '仅相位')
-      return `把所有频率的幅度强行抹平为 1，只保留真实相位谱 → 尽管亮度反差怪异，但物体边缘轮廓仍然清晰可辨！`;
+      return `将所有频率幅度统一设为 1、仅保留真实相位谱后，尽管灰度反差失真，物体的主要边缘轮廓依然可以辨认。`;
     if (s.mode === '仅幅度')
-      return `<span class="warn">把所有相位清零、只留幅度谱</span> → 所有余弦波都在左上角对齐叠加，画面变成毫无辨识度的对称光斑，物体轮廓彻底消失！`;
+      return `<span class="warn">将所有相位清零、仅保留幅度谱</span>：各余弦波在原点处同相叠加，画面变为对称光斑，原始物体的轮廓结构完全丢失。`;
     return s.noise > 0
-      ? `幅度谱丝毫未动，仅对相位加入 <b>${s.noise}%</b> 随机偏转 → 原本协同对齐形成边缘的波峰彼此错开，图像结构被迅速瓦解。`
-      : `当前为原样完整重建。点上方「交换相位」或「仅相位/仅幅度」预设，立即见证相位谱的统治力！`;
+      ? `保持幅度谱不变、仅对相位施加 <b>${s.noise}%</b> 随机扰动后，原本在边缘处同相叠加的波峰相互错位，图像结构逐渐瓦解。`
+      : `当前为原样完整重建。可点击上方「交换相位」或「仅相位 / 仅幅度」预设，对比幅度谱与相位谱的不同作用。`;
   },
   formula: tex`F(u,v)=|F(u,v)|e^{j\phi(u,v)},\qquad f(x-x_0,y-y_0)\iff F(u,v)\,e^{-j2\pi\left(\frac{ux_0}{M}+\frac{vy_0}{N}\right)}`,
   symbols: '|F(u,v)| 为幅度谱，φ(u,v) 为相位谱；平移只给 F 乘以模长为 1 的复指数相移因子，故幅度谱不变。',
@@ -371,7 +372,7 @@ lesson('6-3', '卷积定理：连通空域与频域的桥梁', {
       ol: [
         '<b>上排（空域路径）</b>：直接拿 3×3 卷积核 h 在原图 f 上做二维滑动卷积，得结果 g₁ = f ∗ h。',
         '<b>下排（频域路径）</b>：把图像 f 和补零到同尺寸的核 h 各自做 FFT 得 F(u,v) 与传递函数 H(u,v)，在频域逐点复数相乘 F·H，再做逆变换得 g₂ = ℱ⁻¹{F·H}。',
-        '<b>观察 |H(u,v)| 的神奇形态</b>：均值/高斯核变换到频域后<b>中间亮、四周暗（天然低通！）</b>；拉普拉斯核变换到频域后<b>中间黑、四周亮（天然高通！）</b>——这正是“频域低通 = 空域平滑、频域高通 = 空域锐化”的数学根源！',
+        '<b>观察 |H(u,v)| 的频率特性</b>：均值、高斯核变换到频域后<b>中间亮、四周暗（低通特性）</b>；拉普拉斯核变换到频域后<b>中间黑、四周亮（高通特性）</b>——这就是「频域低通对应空域平滑、频域高通对应空域锐化」的数学依据。',
       ],
     },
   ],
@@ -412,7 +413,7 @@ lesson('6-3', '卷积定理：连通空域与频域的桥梁', {
       { f, h, out, b, diff } = cachedConv(a, s.k),
       j = s.x * N + s.y,
       peak = max(1, ...out.map(abs));
-    s._ct = { v1: out[j], v2: b[j], diff, hSum: sum(s.k), dcH: amp(h)[0] };
+    rt(s).ct = { v1: out[j], v2: b[j], diff, hSum: sum(s.k), dcH: amp(h)[0] };
     let disp = (arr) =>
       s.view === '零值为灰'
         ? arr.map((v) => clamp(128 + (127 * v) / peak))
@@ -421,7 +422,7 @@ lesson('6-3', '卷积定理：连通空域与频域的桥梁', {
           : arr.map((v) => clamp(v));
     return (
       row(
-        photo('① 空域输入 f', a, markPixel(s)),
+        photo('空域输入 f', a, markPixel(s)),
         panel(
           '空域卷积核 h（点击改系数）',
           matrix(s.k, 3, 19, 5, 74, (i) => i === s.i, (v) => fix(v, 3)) + zone('coef', 19, 5, 222, 222, 'pointer'),
@@ -431,8 +432,8 @@ lesson('6-3', '卷积定理：连通空域与频域的桥梁', {
         photo('空域路径：f ∗ h', disp(out), markPixel(s)),
       ) +
       row(
-        photo('② 图像频谱 |F(u,v)|', spec(f)),
-        photo('核的传递函数 |H(u,v)|（看明暗）', spec(h)),
+        photo('图像频谱 |F(u,v)|', spec(f)),
+        photo('核的传递函数 |H(u,v)|', spec(h)),
         photo('频域路径：ℱ⁻¹{F · H}', disp(b), markPixel(s)),
       ) +
       note(
@@ -443,7 +444,7 @@ lesson('6-3', '卷积定理：连通空域与频域的桥梁', {
     );
   },
   narrate: (s) => {
-    let { diff, hSum } = s._ct;
+    let { diff, hSum } = rt(s).ct;
     let role =
       s.kernel === '高斯' || s.kernel === '均值'
         ? `看下中图 |H(u,v)|：<b>正中央低频区最亮、外围高频区变暗</b> → 说明这个空域平滑核在频域就是一个<b>低通滤波器</b>！`
@@ -507,10 +508,11 @@ lesson('6-4', '二维频谱的旋转性质与尺度变换', {
     // Extract exact central horizontal linear amplitude slice (v = -32..+32)
     let linSlice = seq(65, (i) => linCentered[64 * N + 32 + i] / dc),
       lobe = measureMainLobe(linSlice, 32),
+      isRectAligned = s.shape === '实心矩形' && s.angle % 180 === 0,
       theo = (2 * N) / s.w;
-    // Count actual foreground width at center row (angle = 0)
-    let actualW = s.angle === 0 ? seq(N, (j) => +(img[64 * N + j] > 100)).reduce((a, b) => a + b, 0) : s.w;
-    s._sc = { lobeW: lobe.width, half: lobe.half, theo, actualW };
+    // Exact foreground pixel count at center row applies cleanly to aligned solid rectangle
+    let actualW = isRectAligned ? seq(N, (j) => +(img[64 * N + j] > 100)).reduce((a, b) => a + b, 0) : s.w;
+    rt(s).sc = { lobeW: lobe.width, half: lobe.half, theo, actualW, isRectAligned };
 
     let th = (s.angle * PI) / 180,
       lx = 92 * sin(th),
@@ -520,7 +522,7 @@ lesson('6-4', '二维频谱的旋转性质与尺度变换', {
         line(130 - ly, 113 + lx, 130 + ly, 113 - lx, '#60a5fa', 1.3, '4 3');
     return (
       row(
-        photo(`空域 · ${s.shape}（θ=${s.angle}°，宽 ${actualW} px）`, img, axisLine),
+        photo(`空域 · ${s.shape}（θ=${s.angle}°，${isRectAligned ? `宽 ${actualW}` : `参数 a=${s.w}`} px）`, img, axisLine),
         photo(`中心化对数幅度谱（同步转 ${s.angle}°）`, sp, axisLine, true),
         panel(
           '水平线性幅度谱 |F(0,v)|（蓝带=中心主瓣）',
@@ -540,19 +542,25 @@ lesson('6-4', '二维频谱的旋转性质与尺度变换', {
         ),
       ) +
       note(
-        `空域实测宽 <b>${actualW} px</b> × 高 ${s.h} px`,
+        isRectAligned ? `矩形实测宽 <b>${actualW} px</b> × 高 ${s.h} px` : `${s.shape} 参数 a = <b>${s.w} px</b>，b = ${s.h} px`,
         `旋转角 <b>${s.angle}°</b>（频谱同步旋转）`,
         s.angle === 0
-          ? `线性主瓣实测宽 <b>${lobe.width} 格</b>（理论第一零点间距 2N/a ≈ ${fix(theo, 1)} 格）`
-          : '调回 θ₀ = 0° 可精确读取水平线性主瓣宽度',
+          ? isRectAligned
+            ? `线性主瓣实测宽 <b>${lobe.width} 格</b>（矩形理论第一零点间距 2N/a = ${fix(theo, 1)} 格）`
+            : `线性主瓣实测宽 <b>${lobe.width} 格</b>（非单矩形，不套用矩形 2N/a 公式）`
+          : '将 θ₀ 调回 0° 可测量水平中心线主瓣宽度',
       )
     );
   },
   narrate: (s) => {
-    let { lobeW, theo, actualW } = s._sc;
+    let { lobeW, theo, actualW, isRectAligned } = rt(s).sc;
     if (s.angle !== 0)
-      return `空域图形绕中心旋转了 <b>${s.angle}°</b> → 中图中心化频谱严格同步旋转 <b>${s.angle}°</b>（注意观察最亮主带始终<b>垂直于</b>矩形长边）。这是二维傅里叶变换的<b>旋转性质</b>。`;
-    return `<b>空宽频窄的铁证</b>：当前空域横向宽度精确为 <b>a = ${actualW} 像素</b> → 右图线性幅度谱中心主瓣两侧第一零点实测间距为 <b>${lobeW} 频率格</b>（理论 2×128/${actualW} ≈ ${fix(theo, 1)} 格）。把横向宽度 a 从 8 拉大到 16 再到 32，亲眼看蓝带主瓣宽度从 <b>32 → 16 → 8 格</b>成反比收窄！`;
+      return `空域图形绕中心旋转了 <b>${s.angle}°</b>，中图中心化频谱严格同步旋转 <b>${s.angle}°</b>（细长物体的频谱主亮带始终垂直于物体长轴），这体现了二维傅里叶变换的<b>旋转性质</b>。`;
+    if (isRectAligned)
+      return `<b>观察空间尺度与频谱宽度的反比关系：</b>当前实心矩形的精确像素宽度为 <b>a = ${actualW} px</b>，右图水平线性幅度谱中心主瓣两侧第一零点实测间距为 <b>${lobeW} 频率格</b>，与实心矩形的理论公式 2N/a = 2×128/${actualW} = ${fix(theo, 1)} 格一致。将宽度 a 依次设为 8、16、32，主瓣宽度按反比由 <b>32 → 16 → 8 格</b>收窄。`;
+    if (s.shape === '双条纹')
+      return `当前图形为<b>双条纹</b>（参数跨度 a = ${s.w} px），水平线性主瓣实测宽 <b>${lobeW} 格</b>。双条纹由两个间隔平行的窄条构成，在频域相当于单条 sinc 包络再乘以双缝余弦干涉因子，因此第一零点出现得更早、主瓣比同跨度实心矩形更窄，不能直接套用单矩形的 2N/a 公式。`;
+    return `当前图形为<b>十字架</b>（参数 a = ${s.w} px），水平线性主瓣实测宽 <b>${lobeW} 格</b>。十字架是横条与竖条的几何叠加，水平中心频谱叠加了横条的窄 sinc 与竖条的宽 sinc 基底，因此中心主瓣形态和第一极小值位置与单一实心矩形不同，不能直接套用 2N/a 公式。`;
   },
   formula: tex`f(ax,by)\iff\frac{1}{|ab|}F\!\left(\frac{u}{a},\frac{v}{b}\right),\qquad f(r,\theta+\theta_0)\iff F(\omega,\varphi+\theta_0)`,
   symbols: 'a、b 为空间尺度因子（空域放大 a 倍对应频域压窄 1/a 倍）；θ₀ 为旋转角。',

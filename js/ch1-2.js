@@ -265,7 +265,8 @@ lesson('1-2', '像素坐标、距离与连通性', {
         }
       }
     }
-    s._info = { dx: abs(x), dy: abs(y), d8: max(abs(x), abs(y)), de: hypot(x, y), d4: abs(x) + abs(y), cnt: seen.size, val: a[s.seed], diagUsed, mBlocked: mBlocked >> 1 };
+    rt(s).info = { dx: abs(x), dy: abs(y), d8: max(abs(x), abs(y)), de: hypot(x, y), d4: abs(x) + abs(y), cnt: seen.size, val: a[s.seed], diagUsed, mBlocked: mBlocked >> 1 };
+    const info = rt(s).info;
     return (
       row(
         panel('等距轮廓 · 中心 P(5, 5)（拖红点 Q）', left, 320, 294),
@@ -281,15 +282,15 @@ lesson('1-2', '像素坐标、距离与连通性', {
       ) +
       note(
         `Q(${s.x}, ${s.y})`,
-        `<span style="color:${amber}">棋盘 D₈ = ${s._info.d8}</span>`,
-        `<span style="color:${green}">欧氏 Dₑ = ${fix(s._info.de)}</span>`,
-        `<span style="color:${blue}"><b>街区 D₄ = ${s._info.d4}</b></span>`,
+        `<span style="color:${amber}">棋盘 D₈ = ${info.d8}</span>`,
+        `<span style="color:${green}">欧氏 Dₑ = ${fix(info.de)}</span>`,
+        `<span style="color:${blue}"><b>街区 D₄ = ${info.d4}</b></span>`,
         `V = [0, ${s.v}] · 连通 <b>${seen.size}</b> 格`,
       )
     );
   },
   narrate: (s) => {
-    let { dx, dy, d8, de, d4, cnt, val, diagUsed } = s._info;
+    let { dx, dy, d8, de, d4, cnt, val, diagUsed } = rt(s).info;
     let distMsg = `从 P(5,5) 到 Q(${s.x},${s.y})：行差 Δx=${dx}、列差 Δy=${dy} → 棋盘 D₈=${d8} ≤ 欧氏 Dₑ=${fix(de)} ≤ 街区 D₄=${d4}${dx && dy ? '（因为斜走一步可同时消去 1 行 1 列，所以 D₈ 最小）' : '（沿坐标轴方向三者相等）'}。`;
     let connMsg =
       val > s.v
@@ -415,7 +416,7 @@ lesson('1-3', '三类图像与基本代数运算', {
       });
       let diff = b.map((v, i) => v - a[i]);
       let changed = diff.filter((v) => v !== 0).length;
-      s._diff = { changed, hi: max(...diff), lo: min(...diff) };
+      rt(s).diff = { changed, hi: max(...diff), lo: min(...diff) };
       return (
         row(
           photo('原图 f₁', a, markPixel(s, 5)),
@@ -425,13 +426,13 @@ lesson('1-3', '三类图像与基本代数运算', {
             diff.map((v) => clamp(128 + v)),
           ),
         ) +
-        note(`变化像素 <b>${changed}</b> 格`, `最大正差 +${s._diff.hi}`, `最小负差 ${s._diff.lo}`)
+        note(`变化像素 <b>${changed}</b> 格`, `最大正差 +${rt(s).diff.hi}`, `最小负差 ${rt(s).diff.lo}`)
       );
     }
     let mask = raster((i, j) => +(hypot(i - s.x, j - s.y) <= s.r)),
       out = a.map((v, i) => v * mask[i]),
       kept = sum(mask);
-    s._kept = kept;
+    rt(s).kept = kept;
     return (
       row(
         photo('原图 f', a, markPixel(s, 5)),
@@ -447,8 +448,8 @@ lesson('1-3', '三类图像与基本代数运算', {
       return `当前点 (${s.x}, ${s.y}) 的三通道为 (${rv}, ${gv}, ${bv}) → 按人眼对绿光最敏感的加权公式 0.299×${rv} + 0.587×${gv} + 0.114×${bv} ≈ <b>${g}</b>。对比三个单色通道图：哪一色圆在对应通道里最亮，在其他通道则变暗。`;
     }
     if (s.mode === '图像减法（变化检测）')
-      return `静止背景的像素逐点相减全部归零（右图显示为平坦中灰 128），只有发生改变的 <b>${s._diff.changed}</b> 个像素显现出来：变亮处呈白色（+${s._diff.hi}），变暗处呈黑色（${s._diff.lo}）。`;
-    return `二值掩膜把圆内置为 1、圆外置为 0，与原图逐点相乘后，圆内 <b>${s._kept}</b> 个像素原样保留，圆外全部乘 0 归黑——这就是课件所说的「乘法用于图像的局部显示」。`;
+      return `静止背景的像素逐点相减全部归零（右图显示为平坦中灰 128），只有发生改变的 <b>${rt(s).diff.changed}</b> 个像素显现出来：变亮处呈白色（+${rt(s).diff.hi}），变暗处呈黑色（${rt(s).diff.lo}）。`;
+    return `二值掩膜把圆内置为 1、圆外置为 0，与原图逐点相乘后，圆内 <b>${rt(s).kept}</b> 个像素原样保留，圆外全部乘 0 归黑——这就是课件所说的「乘法用于图像的局部显示」。`;
   },
   formula: tex`\mathrm{Gray}=0.299R+0.587G+0.114B,\qquad g_{\rm sub}=f_2-f_1,\qquad g_{\rm mul}=f\cdot M`,
   symbols: 'R、G、B 为红绿蓝三通道灰度（0～255）；M(x, y) ∈ {0, 1} 为二值掩膜模板（0 黑 1 白）。',
@@ -519,7 +520,7 @@ lesson('2-1', '灰度直方图与常用灰度变换', {
         ha = hist(a, 64),
         hb = hist(b, 64),
         hc = hist(c, 64);
-      s._diffMax = max(...ha.map((x, i) => abs(x - hb[i])));
+      rt(s).diffMax = max(...ha.map((x, i) => abs(x - hb[i])));
       return (
         row(photo('原图', a), photo(`打乱 ${s.p}% 像素位置`, b), photo('按灰度从小到大排列', c)) +
         row(
@@ -527,7 +528,7 @@ lesson('2-1', '灰度直方图与常用灰度变换', {
             panel(['原图直方图', '打乱后直方图', '排序后直方图'][i], plot([[v, blue]], { bars: true, w: 260, h: 112, ticks: [[0, 0], [32, 128], [63, 255]] }), 260, 114),
           ),
         ) +
-        note(`三幅视觉完全不同的图像，直方图最大计数差 = <b>${s._diffMax}</b>`)
+        note(`三幅视觉完全不同的图像，直方图最大计数差 = <b>${rt(s).diffMax}</b>`)
       );
     }
     let lut = seq(256, (i) =>
@@ -543,7 +544,7 @@ lesson('2-1', '灰度直方图与常用灰度变换', {
       ha = hist(a, 64),
       ho = hist(out, 64),
       ymax = max(...ha, ...ho);
-    s._outV = lut[s.v];
+    rt(s).outV = lut[s.v];
     return (
       row(
         photo('原始输入 f', a),
@@ -577,17 +578,18 @@ lesson('2-1', '灰度直方图与常用灰度变换', {
   },
   narrate: (s) => {
     if (s.mode === '打乱位置检验')
-      return `即使把 <b>${s.p}%</b> 的像素彻底打乱（甚至像右图一样全部排序），物体轮廓已荡然无存，但三张图的直方图完全一致（计数差为 <b>0</b>）。这说明<b>直方图只记录灰度的多少，丢失了全部空间结构</b>——第 4 章中只靠直方图的全局阈值法同样受限于此。`;
+      return `即使把 <b>${s.p}%</b> 的像素彻底打乱（甚至像右图一样全部排序），物体轮廓已经完全破坏，但三张图的直方图完全一致（计数差为 <b>0</b>）。这说明<b>直方图只统计灰度的频数，不包含像素的空间位置信息</b>——第 4 章中仅依赖直方图的全局阈值法同样受此限制。`;
+    const outV = rt(s).outV;
     if (s.mode === '幂律（伽马）') {
       if (s.gamma < 0.95)
-        return `当前 γ = <b>${s.gamma} < 1</b> → 映射曲线向上凸起，原灰度 ${s.v} 被抬升到 <b>${s._outV}</b> → 暗部狭小灰度区间被大幅拉宽，原本发黑的阴影细节浮现出来，下方输出直方图整体向右移动。`;
+        return `当前 γ = <b>${s.gamma} < 1</b> → 映射曲线向上凸起，原灰度 ${s.v} 被抬升到 <b>${outV}</b> → 暗部狭小灰度区间被拉宽，暗区层次更易分辨，下方输出直方图重心向右移动。`;
       if (s.gamma > 1.05)
-        return `当前 γ = <b>${s.gamma} > 1</b> → 映射曲线向下凹陷，原灰度 ${s.v} 被压低到 <b>${s._outV}</b> → 暗部被压缩，高亮度区间被拉开，适合拯救曝光过白、发灰的画面。`;
-      return `当前 γ ≈ 1，映射曲线几乎与不变线 y = x 重合，画面保持原样。试着把 γ 调到 0.45 或 2.2 观察双向变化。`;
+        return `当前 γ = <b>${s.gamma} > 1</b> → 映射曲线向下凹陷，原灰度 ${s.v} 被压低到 <b>${outV}</b> → 暗部被压缩，高亮度区间被拉开，适用于偏亮发灰的图像。`;
+      return `当前 γ ≈ 1，映射曲线几乎与不变线 y = x 重合，画面基本保持原样。可将 γ 调至 0.45 或 2.2 观察两种方向的调整效果。`;
     }
     if (s.mode === '对数变换')
-      return `对数曲线在接近 0 的极暗处斜率最陡，把暗灰度 ${s.v} 迅速展开到 <b>${s._outV}</b>，同时把 150～255 的亮区压缩在很窄的范围。第 6 章显示傅里叶频谱正是靠 log(1+|F|) 才看清中心亮点周围的细弱纹理。`;
-    return `反色变换将每个像素映射为 255 − r（当前 ${s.v} → <b>${s._outV}</b>），直方图左右完全镜像翻转，暗背景中的亮细节与亮背景中的暗细节互换。`;
+      return `对数曲线在接近 0 的低灰度区斜率最陡，将暗灰度 ${s.v} 映射至 <b>${outV}</b>，同时压缩高灰度区间。第 6 章显示傅里叶频谱正是借助 log(1+|F|) 来展示动态范围极大的幅度值。`;
+    return `反色变换将每个像素映射为 255 − r（当前 ${s.v} → <b>${outV}</b>），直方图左右镜像翻转，暗背景中的亮细节与亮背景中的暗细节互换。`;
   },
   formula: tex`p(r_k)=\frac{n_k}{MN},\qquad s=c\ln(1+r),\qquad s=255\left(\frac{r}{255}\right)^\gamma`,
   symbols: 'nₖ 为灰度 rₖ 的像素个数，MN 为总像素数；r 为输入灰度，s 为输出灰度，γ 为幂律指数。',
@@ -667,7 +669,7 @@ lesson('2-2', '直方图均衡化', {
       b = Array(s.l).fill(0);
     z.forEach((v, i) => (b[v] += a[i]));
     let mergedFrom = seq(8).filter((i) => z[i] === z[s.k]);
-    s._eq = { a, total, c, z, b, mergedFrom };
+    rt(s).eq = { a, total, c, z, b, mergedFrom };
     let bar = (v, k, h, hit) =>
       plot([[v, blue]], {
         bars: true,
@@ -678,9 +680,9 @@ lesson('2-2', '直方图均衡化', {
       });
     return (
       row(
-        panel('① 原始直方图（点击或拖柱高）', bar(a, s.k, linked ? max(...a) : 60, 'bar'), 300, 200),
+        panel('原始直方图（点击或拖柱高）', bar(a, s.k, linked ? max(...a) : 60, 'bar'), 300, 200),
         panel(
-          '② 累积直方图 CDF（红线投影映射）',
+          '累积直方图 CDF（红线投影映射）',
           plot([[c, blue]], {
             hig: 1,
             probe: s.k,
@@ -690,7 +692,7 @@ lesson('2-2', '直方图均衡化', {
           300,
           200,
         ),
-        panel('③ 均衡化后直方图', bar(b, z[s.k], max(linked ? max(...b) : 60, ...b)), 300, 200),
+        panel('均衡化后直方图', bar(b, z[s.k], max(linked ? max(...b) : 60, ...b)), 300, 200),
       ) +
       note(
         `原灰度 ${s.k}：p = ${fix(a[s.k] / total, 3)}`,
@@ -707,13 +709,13 @@ lesson('2-2', '直方图均衡化', {
     );
   },
   narrate: (s) => {
-    let { a, total, c, z, b, mergedFrom } = s._eq,
+    let { a, total, c, z, b, mergedFrom } = rt(s).eq,
       k = s.k,
       used = b.filter((v) => v > 0).length;
-    return `追踪原灰度 <b>${k}</b>：它有 ${a[k]} 个像素（占 ${fix((100 * a[k]) / total, 1)}%），连同前面更暗的灰度累计占 <b>${fix((100 * c[k]) / 1, 1)}%</b>（s${k} = ${fix(c[k], 3)}） → 乘以最大编号 ${s.l - 1} 得 ${fix((s.l - 1) * c[k], 2)} → 四舍五入映射到新灰度 <b>${z[k]}</b>。${mergedFrom.length > 1 ? `因为原灰度 <b>${mergedFrom.join('、')}</b> 取整后落入同一个输出桶 ${z[k]}，它们被合并在一起（共 ${b[z[k]]} 像素）。` : `输出桶 ${z[k]} 只接收原灰度 ${k}，成功与相邻灰度拉开了间隔。`}总体来看，原本 8 个灰度级经离散均衡后实际占用了 <b>${used}</b> / ${s.l} 个桶——这就是「减少（合并）部分灰度级以换取对比度扩大」。`;
+    return `追踪原灰度 <b>${k}</b>：它有 ${a[k]} 个像素（占 ${fix((100 * a[k]) / total, 1)}%），连同前面更暗的灰度累计占 <b>${fix((100 * c[k]) / 1, 1)}%</b>（s${k} = ${fix(c[k], 3)}） → 乘以最大编号 ${s.l - 1} 得 ${fix((s.l - 1) * c[k], 2)} → 四舍五入映射到新灰度 <b>${z[k]}</b>。${mergedFrom.length > 1 ? `因为原灰度 <b>${mergedFrom.join('、')}</b> 取整后落入同一个输出桶 ${z[k]}，它们被合并在一起（共 ${b[z[k]]} 像素）。` : `输出桶 ${z[k]} 只接收原灰度 ${k}，与相邻灰度拉开了间隔。`}总体来看，原本 8 个灰度级经离散均衡后实际占用了 <b>${used}</b> / ${s.l} 个桶——即通过合并部分灰度级来扩大对比度。`;
   },
   calcDetail: (s) => {
-    let { a, total, c, z } = s._eq;
+    let { a, total, c, z } = rt(s).eq;
     let rows = a.map((cnt, i) => {
       let group = seq(8).filter((j) => z[j] === z[i]);
       return [
@@ -780,27 +782,31 @@ lesson('2-3', '直方图规定化（SML 与 GML）', {
     },
   ],
   guide:
-    '<b>先看上方固定数据带</b>（原灰度 0～7 的概率与累积概率），再看<b>左右两张并排对比图</b>：每条色带的<b>色块宽度 = 概率、右端点位置 = 累积概率</b>。点击「原灰度 k」或下方任意按钮，<b>左图（SML）箭头从上往下找最近目标</b>，<b>右图（GML）箭头从下往上划定原始分界</b>；最下方表格直接对比各目标级的实际概率与映射误差。',
+    '先看上方原始数据带（概率与累积概率），再对照左右两图：色块宽度表示概率、右端点表示累积概率。默认开启「单灰度聚焦」淡化其余箭头，突出显示所选灰度 k 的概率、累积值、SML 与 GML 的不同去向及对误差条的影响；也可切回「显示全部映射」查看整体对应关系。',
   presets: [
-    { label: '焦点：看原灰度 1 为何去向不同', state: { data: '课件经典例题', k: 1 } },
-    { label: '看原灰度 0（两组都去 3）', state: { data: '课件经典例题', k: 0 } },
-    { label: '看原灰度 5（接近末尾）', state: { data: '课件经典例题', k: 5 } },
-    { label: '切第二组数据验证 GML 优势', state: { data: '第二组测试数据', k: 2 } },
+    { label: '单灰度聚焦 · 追踪原灰度 1', state: { data: '课件经典例题', k: 1, trace: '单灰度聚焦' } },
+    { label: '全部映射 · 原灰度 1 对比', state: { data: '课件经典例题', k: 1, trace: '显示全部映射' } },
+    { label: '追踪原灰度 0（两组均去 3）', state: { data: '课件经典例题', k: 0, trace: '单灰度聚焦' } },
+    { label: '第二组数据 · 比较误差', state: { data: '第二组测试数据', k: 2, trace: '单灰度聚焦' } },
   ],
   controls: [
     choice('data', '算例数据', '课件经典例题|第二组测试数据'),
     range('k', '追踪原灰度 k', 0, 7, 1),
+    choice('trace', '显示模式', '单灰度聚焦|显示全部映射'),
   ],
   play: cycle('k', 8),
+  playStatus: (s) => `当前追踪：原灰度 ${s.k} / 7`,
   params: [
     { key: 'data', name: '算例数据', meaning: '切换课件标准例题与第二组对比数据', effect: '更新原始/目标概率分布与全部 SML/GML 映射结果', watch: '顶部原始分布表与底部总误差 E 对比' },
-    { key: 'k', name: '追踪原灰度 k', meaning: '选定一个原始灰度级，同时高亮它在 SML 和 GML 下的归属', effect: '高亮色带对应块、决策箭头以及下方距离演算', watch: '左右两图的蓝色高亮箭头与目标落点差异' },
+    { key: 'k', name: '追踪原灰度 k', meaning: '选定一个原始灰度级，同时高亮它在 SML 和 GML 下的归属', effect: '高亮色带对应块、决策箭头、目标桶增量与下方距离演算', watch: '左右两图高亮箭头与底部目标概率对比条' },
+    { key: 'trace', name: '显示模式', meaning: '选择仅突出当前灰度 k 的路径，或同时显示全部 8 级箭头', effect: '单灰度聚焦会淡化其他路径，并标出当前灰度的概率与误差贡献', watch: '左右两图的箭头清晰度与目标条右侧标注' },
   ],
   draw: (s) => {
     let [a, b] = matches[+(s.data !== '课件经典例题')],
       S = matching(a, b, false),
-      G = matching(a, b, true);
-    s._m = { a, b, S, G };
+      G = matching(a, b, true),
+      single = s.trace === '单灰度聚焦';
+    rt(s).m = { a, b, S, G };
 
     function renderDiagram(group) {
       let m = group ? G : S,
@@ -812,14 +818,17 @@ lesson('2-3', '直方图规定化（SML 与 GML）', {
             let p = list[i - 1] || 0;
             if (p === u) return '';
             let cx = X((u + p) / 2),
-              isAct = i === activeK;
+              isAct = i === activeK,
+              dim = single && !isAct ? ' opacity="0.42"' : '';
             return (
+              `<g${dim}>` +
               box(X(p), y, X(u) - X(p), 26, isAct ? pale : i % 2 ? '#f1f4f8' : white, isAct ? blue : gray, isAct ? 1.8 : 1) +
               (u - p > 0.045
                 ? txt(cx, y + 13, i, isAct ? blue : ink, 13, 'middle', mono)
                 : showCallout && isAct
                   ? pillTxt(cx, y - 9, i, blue, 11.5, 'middle', mono)
-                  : '')
+                  : '') +
+              `</g>`
             );
           })
           .join('');
@@ -836,18 +845,32 @@ lesson('2-3', '直方图规定化（SML 与 GML）', {
             to = X(m.v[tgt]),
             isCur = group ? selected === tgt : i === s.k,
             diffChoice = S.map[s.k] !== G.map[s.k] && isCur,
-            color = diffChoice ? (group ? green : red) : isCur ? blue : '#cbd5e1';
-          return group ? arrow(to, 116, from, 44, color, isCur ? 2.1 : 1.1) : arrow(from, 44, to, 116, color, isCur ? 2.1 : 1.1);
+            color = diffChoice ? (group ? green : red) : isCur ? blue : '#cbd5e1',
+            op = single && !isCur ? ' opacity="0.14"' : '';
+          return `<g${op}>` + (group ? arrow(to, 116, from, 44, color, isCur ? 2.3 : 1.1) : arrow(from, 44, to, 116, color, isCur ? 2.3 : 1.1)) + `</g>`;
         })
         .join('');
+      let traceBadge = '';
+      if (single) {
+        let sk = m.s[s.k],
+          vl = m.v[selected],
+          midX = (X(sk) + X(vl)) / 2,
+          bx = midX < 200 ? 286 : 114,
+          badgeCol = S.map[s.k] !== G.map[s.k] ? (group ? green : red) : blue;
+        let msg = group
+          ? `v=${fix(vl)} 划界含灰度 ${s.k}（p=${fix(a[s.k] / 100)}）`
+          : `s${s.k}=${fix(sk)} 距 v${selected}=${fix(vl)} 差 ${fix(abs(sk - vl))}`;
+        traceBadge = pillTxt(bx, 62, msg, badgeCol, 10.5, 'middle', mono);
+      }
       return panel(
         group ? 'GML 组映射（从目标向上找原始分界）' : 'SML 单映射（从原灰度向下找最近目标）',
-        txt(18, 6, '原始累积 sₖ（点击任意块）', gray, 11, 'start') +
+        txt(18, 6, `原始累积 sₖ（当前 k=${s.k}，p=${fix(a[s.k] / 100)}，s=${fix(m.s[s.k])}）`, gray, 10.5, 'start') +
           band(m.s, 16, s.k, true) +
           ruler +
           txt(18, 108, '规定累积 vₗ', gray, 11, 'start') +
           band(m.v, 118, selected) +
           arrows +
+          traceBadge +
           zone(group ? 'pickG' : 'pickS', 18, 16, 364, 28, 'pointer') +
           txt(
             200,
@@ -864,12 +887,27 @@ lesson('2-3', '直方图规定化（SML 与 GML）', {
               h = 194 + i * 25,
               tgtP = b[j] / 100,
               actP = m.out[j],
-              errColor = abs(actP - tgtP) > 0.12 ? red : blue;
+              isDest = j === selected,
+              kShare = isDest ? a[s.k] / 100 : 0,
+              otherP = max(0, actP - kShare),
+              errColor = abs(actP - tgtP) > 0.12 ? red : blue,
+              rowOp = single && !isDest ? ' opacity="0.38"' : '';
             return (
-              txt(18, h, `z=${j}`, gray, 12.5, 'start', mono) +
-              box(52, h - 7, 250 * tgtP, 14, 'none', ink, 1.2) +
-              box(52, h - 4, 250 * actP, 8, errColor) +
-              txt(384, h, `${fix(actP)} / 目标 ${fix(tgtP)}`, errColor, 12, 'end', mono)
+              `<g${rowOp}>` +
+              txt(18, h, `z=${j}`, isDest ? blue : gray, 12.5, 'start', mono, isDest ? 'font-weight="700"' : '') +
+              box(52, h - 7, 225 * tgtP, 14, 'none', ink, 1.2) +
+              box(52, h - 4, 225 * otherP, 8, errColor, 'none', 0) +
+              (isDest ? box(52 + 225 * otherP, h - 4, 225 * kShare, 8, S.map[s.k] !== G.map[s.k] ? (group ? green : amber) : blue) : '') +
+              txt(
+                386,
+                h,
+                isDest && single ? `${fix(actP)}（含本级 +${fix(kShare)}）/ 目标 ${fix(tgtP)}` : `${fix(actP)} / 目标 ${fix(tgtP)}`,
+                errColor,
+                11,
+                'end',
+                mono,
+              ) +
+              `</g>`
             );
           }),
         400,
@@ -891,10 +929,10 @@ lesson('2-3', '直方图规定化（SML 与 GML）', {
       topStrip +
       row(renderDiagram(false), renderDiagram(true)) +
       note(
-        `当前原灰度 <b>${s.k}</b>（s${s.k} = ${fix(S.s[s.k])}）`,
+        `原灰度 <b>${s.k}</b>（p=${fix(a[s.k] / 100)}，s${s.k}=${fix(S.s[s.k])}）`,
         `SML → <b>${S.map[s.k]}</b>（总误差 <span style="color:${red}">${fix(S.err)}</span>）`,
         `GML → <b>${G.map[s.k]}</b>（总误差 <span style="color:${green}">${fix(G.err)}</span>）`,
-        '黑框 = 规定概率，彩条 = 实际概率',
+        '黑框 = 规定概率，高亮段 = 当前灰度贡献',
       )
     );
   },
@@ -909,21 +947,22 @@ lesson('2-3', '直方图规定化（SML 与 GML）', {
     },
   },
   narrate: (s) => {
-    let { a, b, S, G } = s._m,
+    let { a, b, S, G } = rt(s).m,
       k = s.k,
       sk = S.s[k],
       sm = S.map[k],
-      gm = G.map[k];
+      gm = G.map[k],
+      pk = a[k] / 100;
     let smlComp = S.non.map((j) => `|${fix(sk)}−${fix(S.v[j])}|=${fix(abs(sk - S.v[j]))} (z=${j})`).join('，');
     let gmlIdx = G.non.indexOf(gm),
       startK = gmlIdx ? G.bounds[gmlIdx - 1] + 1 : 0,
       endK = G.bounds[gmlIdx];
     if (sm !== gm)
-      return `<span class="warn">关键分歧点：原灰度 ${k}（占 ${a[k]}%，累积 s${k}=${fix(sk)}）在两种规则下去了不同目标！</span><br>• <b>SML</b> 从 s${k}=${fix(sk)} 向下比较：${smlComp} → 离目标 <b>${sm}</b> 更近，结果把大量像素提前塞进目标 ${sm}。<br>• <b>GML</b> 先为前面目标找好最接近的原始分界，因此把原灰度 <b>${startK}～${endK}</b> 划为一组统一映射到目标 <b>${gm}</b> → 总误差从 <span class="warn">${fix(S.err)}</span> 骤降到 <span class="ok">${fix(G.err)}</span>！`;
-    return `对于原灰度 <b>${k}</b>（累积 s${k}=${fix(sk)}），SML 与 GML 均将其映射到目标 <b>${sm}</b>（SML 距离比较：${smlComp}；GML 将原灰度 ${startK}～${endK} 划入目标 ${gm} 组）。点上方「原灰度 1」即可看到两者分道扬镳的决定性瞬间。`;
+      return `<span class="warn">关键分歧点：原灰度 ${k}（概率 ${fix(pk)}，累积 s${k}=${fix(sk)}）在两种规则下进入不同目标。</span><br>• <b>SML</b> 从 s${k}=${fix(sk)} 向下比较：${smlComp} → 离目标 <b>${sm}</b> 更近，把这 ${a[k]}% 的像素并入目标 ${sm}（使目标 ${sm} 实际概率升至 ${fix(S.out[sm])}，超出规定值 ${fix(b[sm] / 100)}）。<br>• <b>GML</b> 先为前面目标寻找最近的原始分界，将原灰度 <b>${startK}～${endK}</b> 划入目标 <b>${gm}</b> 组，使这 ${a[k]}% 的像素补充到目标 ${gm} → 总误差由 <span class="warn">${fix(S.err)}</span> 降至 <span class="ok">${fix(G.err)}</span>。`;
+    return `对于原灰度 <b>${k}</b>（概率 ${fix(pk)}，累积 s${k}=${fix(sk)}），SML 与 GML 均将其映射到目标 <b>${sm}</b>（SML 距离比较：${smlComp}；GML 将原灰度 ${startK}～${endK} 划入目标 ${gm} 组）。选择原灰度 1 可观察两种规则产生分歧的典型情形。`;
   },
   calcDetail: (s) => {
-    let { b, S, G } = s._m;
+    let { b, S, G } = rt(s).m;
     let rows = S.non.map((j) => {
       let tp = b[j] / 100,
         se = abs(S.out[j] - tp),

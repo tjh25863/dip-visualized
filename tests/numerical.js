@@ -78,6 +78,13 @@ check(
 check('模板翻转后中心行梯度', -39, calcWindow(sampleMatrix, 'Sobel', true, 4).gx);
 check('极端值中值', 18, med([12, 18, 21, 14, 255, 22, 13, 17, 20]));
 check('Otsu 首个最优阈值', 1, otsu([1, 2, 0, 0, 0, 1, 2]).best);
+check('Otsu 等价最优区间上界 [1, 4]', [1, 4], [otsu([1, 2, 0, 0, 0, 1, 2]).bestMin, otsu([1, 2, 0, 0, 0, 1, 2]).bestMax]);
+{
+  let h0 = hist(uneven(0)),
+    o0 = otsu(h0);
+  check('均匀双目标 Otsu 等价最优区间 [77, 162]', [77, 162], [o0.bestMin, o0.bestMax]);
+  check('区间内 t=77 与 t=120 类间方差严格相等', o0.between[77], o0.between[120], 1e-9);
+}
 // 回归测试 Bug #3：线性斜坡内部二阶差分恒为 0，非零冲激在起止两端
 {
   let ramp = seq(81, (i) => round(34 + 180 * clamp((i - 40 + 9) / 18, 0, 1))),
@@ -162,12 +169,90 @@ check('小型 CNN 前向传播 (v=5 → 甲3 乙1)', [3, 1], tinyCNN(5).scores);
 check('小型 CNN 修改中心像素 (v=0 → 乙4反超甲-1)', [-1, 4], tinyCNN(0).scores);
 check('小型 CNN 修改中心像素 (v=9 → 甲11大胜)', [11, -3], tinyCNN(9).scores);
 
-// 7. 教材结构完整性校验
+// 7. 教材结构完整性、隐私安全与 v2.1 教学回归校验
 const mainLessons = lessons.filter((l) => l.ch && !l.collapsed);
 check('全书正式小节数 = 32', 32, mainLessons.length);
 check('全部正式小节均具备实时现象解读 narrate', true, mainLessons.every((l) => typeof l.narrate === 'function'));
 check('全部正式小节均具备核心原理讲解', true, mainLessons.every((l) => !!l.principle));
 check('全部术语指向有效小节编号', true, Object.values(gloss).every(([id]) => lessons.some((l) => l.rawId === id)));
 check('已消除 6.4 术语混淆（不含「旋转不变性」）', false, '旋转不变性' in gloss);
+
+// 回归测试 v2.1 P0 隐私：导入本地图片后，state 中不存像素缓存，且分享链接长度受控且不含像素数组
+{
+  const synth = raster((x, y) => (y < 64 ? 38 : 213));
+  for (let name of pics) if (!imgs[name]) imgs[name] = synth;
+  imgs['本地图片'] = raster((x, y) => (x * 2 + y) % 256);
+  const oldSource = source;
+  source = '本地图片';
+  revision++;
+  const privacyTargets = ['3-1', '3-3', '8-2', '4-1', '5-2', '7-2'];
+  let allCleanState = true,
+    maxUrlLen = 0,
+    leaksLocal = false;
+  for (let rid of privacyTargets) {
+    let l = lessons.find((x) => x.rawId === rid);
+    if (!l) continue;
+    l.draw(l.state);
+    l.narrate?.(l.state);
+    if (Object.keys(l.state).some((k) => k.startsWith('_') || (Array.isArray(l.state[k]) && l.state[k].length > 16)))
+      allCleanState = false;
+    let payload = (() => {
+      const base = l.init(),
+        clean = {};
+      for (let k of Object.keys(base)) {
+        if (k.startsWith('_')) continue;
+        const v = l.state[k],
+          b = base[k];
+        if (typeof b === 'number' && Number.isFinite(v)) clean[k] = v;
+        else if (typeof b === 'string' && typeof v === 'string') clean[k] = v;
+        else if (typeof b === 'boolean' && typeof v === 'boolean') clean[k] = v;
+        else if (Array.isArray(b) && b.length <= 16 && Array.isArray(v) && v.length === b.length) clean[k] = v;
+      }
+      return encodeURIComponent(JSON.stringify([clean, source === '本地图片' ? '' : source]));
+    })();
+    maxUrlLen = max(maxUrlLen, payload.length);
+    if (payload.includes('%E6%9C%AC%E5%9C%B0') || payload.length > 600) leaksLocal = true;
+  }
+  source = oldSource;
+  delete imgs['本地图片'];
+  revision++;
+  check('本地图片实验 state 不含下划线缓存或大像素数组', true, allCleanState);
+  check('本地图片分享链接载荷安全短小（< 600 字符且不含本地图片）', true, !leaksLocal && maxUrlLen < 600);
+}
+
+// 回归测试 v2.1 P0 知识错误：3.1 高斯+中值不称线性；7.3 高斯 D0=28 不打印 "-0.004 ≥ 0"；HOG 阶段 3 延续阶段 2 实数据
+{
+  const l31 = lessons.find((x) => x.rawId === '3-1');
+  const s31 = Object.assign(l31.init(), { view: '单算法解剖', type: '高斯', p: 20, w: '3', kind: '中值' });
+  l31.draw(s31);
+  const txt31 = l31.narrate(s31);
+  check('3.1 高斯+中值正确标明非线性排序而非线性平均', true, txt31.includes('非线性') && !txt31.includes('线性中值'));
+
+  const s31clean = Object.assign(l31.init(), { view: '单算法解剖', type: '无', p: 0, w: '5', kind: '中值' });
+  l31.draw(s31clean);
+  const txt31clean = l31.narrate(s31clean);
+  check('3.1 无噪声+中值不误称为线性平均成斜坡', true, txt31clean.includes('非线性') && !txt31clean.includes('把亮暗两侧按权平均'));
+
+  const l73 = lessons.find((x) => x.rawId === '7-3');
+  const s73 = Object.assign(l73.init(), { type: '高斯', d: 28, n: 2 });
+  l73.draw(s73);
+  const txt73 = l73.narrate(s73);
+  check('7.3 高斯 D₀=28 不出现负数却写「≥ 0」的矛盾', true, !txt73.includes('≥ 0') && txt73.includes('离散'));
+
+  const l64 = lessons.find((x) => x.rawId === '6-4');
+  const s64b = Object.assign(l64.init(), { shape: '双条纹', angle: 0, w: 16, h: 40 });
+  const h64b = l64.draw(s64b);
+  check('6.4 双条纹不错误套用实心矩形 2N/a 理论值', true, !h64b.includes('2N/a = 16') && l64.narrate(s64b).includes('双条纹'));
+
+  const l52 = lessons.find((x) => x.rawId === '5-2');
+  const s52a = Object.assign(l52.init(), { stage: '2', gain: 1, bottom: 50, right: 50, bins: '9' });
+  const s52b = Object.assign(l52.init(), { stage: '2', gain: 3, bottom: 50, right: 50, bins: '9' });
+  let pa = hogPipe(s52a),
+    pb = hogPipe(s52b);
+  check('5.2 HOG 阶段 3 真实 36 维 Block 归一化抗对比度 ×3 不变', pa.unitBlock[pa.bin], pb.unitBlock[pb.bin], 1e-6);
+  check('5.2 HOG 阶段 3 直接复用阶段 2 的 Cell 1 直方图', pa.cellFull[pa.bin], pa.rawBlock[pa.bin], 1e-9);
+  const s52big = Object.assign(l52.init(), { stage: '3', win: '256 × 128', stride: '8', bins: '12' });
+  check('5.2 顶部全景图随参数实时更新为 22320 维', true, l52.overview(s52big).includes('22320'));
+}
 
 $('#result').textContent = `${passed} / ${checks} 项通过。浮点变换允许 10⁻⁸ 的绝对误差。`;

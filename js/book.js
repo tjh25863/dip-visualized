@@ -32,6 +32,8 @@ const icons = {
   save: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   sigma: 'M18 5H6l7 7-7 7h12',
   check: 'M5 13l4 4L19 7',
+  expand: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',
+  map: 'M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3zm0 0v13m6-10v13',
 };
 const icon = (k) => `<i data-icon="${k}"></i>`;
 function decorate(node = document) {
@@ -155,19 +157,24 @@ function figure(l, seen = new Set()) {
       : `<details class="calcwrap"><summary>展开当前状态的完整计算过程（与上图实时联动）</summary><div class="calcbody"></div></details>`
     : '';
   return `<figure id="f${id}">
+ ${ch ? `<div class="focusbar"><span class="fb-title"><b>图 ${ch}-${no}</b>　${esc(title)}</span><div class="spacer"></div><button type="button" class="primary" data-act="focus">${icon('close')}退出专注 (Esc)</button></div>` : ''}
  ${overviewBox}
  ${watchBox}
  <div class="frame">
+ <div class="lab-main">
  <div class="tools">${icon('move')}<span>${subHtml(hint)}</span><div class="spacer"></div>
- ${!ch ? `<button data-act="play" class="primary">${icon('play')}自动演示</button>` : ''}
+ ${!ch ? `<button data-act="play" class="primary">${icon('play')}自动演示</button>` : `<button class="focusbtn" data-act="focus" title="在专注实验视图中同屏操作与阅读">${icon('expand')}专注实验</button>`}
  <button class="icon" title="重置本图" aria-label="重置本图" data-act="reset">${icon('reset')}</button></div>
  ${presetBar}
  <div class="viz"></div>
- ${play && ch ? `<div class="player"><button data-act="prev">上一步</button><button data-act="play" class="primary">播放</button><button data-act="next">下一步</button><select aria-label="播放速度" data-speed><option value="1">1×</option><option value="0.5">0.5×</option><option value="2">2×</option></select></div>` : ''}
+ ${play && ch ? `<div class="player"><button data-act="prev">上一步</button><button data-act="play" class="primary">播放</button><button data-act="next">下一步</button><select aria-label="播放速度" data-speed><option value="1">1×</option><option value="0.5">0.5×</option><option value="2">2×</option></select><span class="playstat"></span></div>` : ''}
  <div class="controls">${controls.map(ctl).join('')}</div>
+ </div>
+ <div class="lab-side">
  ${l.narrate ? '<div class="livewhy" aria-live="polite"></div>' : ''}
  ${calcBox}
  ${paramTableHtml(l)}
+ </div>
  </div>
  <figcaption class="capt"><strong>${ch ? '图 ' + ch + '-' + no : '导图'}</strong>${title}
  <div class="actions"><button class="icon" data-act="link">${icon('link')}链接</button><button class="icon" data-act="svg">${icon('save')}SVG</button><button class="icon" data-act="png">${icon('save')}PNG</button></div>
@@ -216,6 +223,8 @@ function article(l) {
 
 function build() {
   $('#hero').innerHTML = figure(lessons.find((l) => !l.ch));
+  const rmap = $('#roadmap-svg');
+  if (rmap) rmap.innerHTML = knowledgeMapSvg();
   const mainLessons = lessons.filter((l) => l.ch && !l.collapsed);
   $('#toc').innerHTML =
     `<a href="#start" class="current">${icon('book')}全书导读</a>` +
@@ -268,11 +277,35 @@ function highlightParamRow(l, key) {
   $$('.paramtab tr[data-pk]', l.el).forEach((tr) => tr.classList.toggle('lit', !!key && tr.dataset.pk === key));
 }
 
+let focusedLesson = null;
+function closeFocus() {
+  if (!focusedLesson) return;
+  focusedLesson.el.classList.remove('focused');
+  document.body.classList.remove('focus-open');
+  const btn = $('.focusbtn', focusedLesson.el);
+  if (btn) btn.setAttribute('aria-pressed', 'false');
+  focusedLesson = null;
+}
+function toggleFocus(l) {
+  if (focusedLesson === l) return closeFocus();
+  closeFocus();
+  focusedLesson = l;
+  l.el.classList.add('focused');
+  document.body.classList.add('focus-open');
+  const btn = $('.focusbtn', l.el);
+  if (btn) btn.setAttribute('aria-pressed', 'true');
+  // Auto-open calcwrap details in Focus Mode for immediate visibility
+  const det = $('details.calcwrap', l.el);
+  if (det) det.open = true;
+}
+
 function render(l) {
   if (l.overview) $('.ovsvg', l.el).innerHTML = l.overview(l.state);
   l.area.innerHTML = l.draw(l.state);
   if (l.narrate) $('.livewhy', l.el).innerHTML = `<div class="whyhead">当前现象与因果解读</div><div class="whytext">${subHtml(l.narrate(l.state))}</div>`;
   if (l.calcDetail) $('.calcbody', l.el).innerHTML = subHtml(l.calcDetail(l.state));
+  const statEl = $('.playstat', l.el);
+  if (statEl) statEl.textContent = l.playStatus ? l.playStatus(l.state) : '';
   if (l.presets) {
     $$('[data-preset]', l.el).forEach((btn, idx) => {
       const target = l.presets[idx].state;
@@ -353,6 +386,7 @@ function bind(l) {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
     if (act === 'play') return l.timer ? pause() : start();
+    if (act === 'focus') return toggleFocus(l);
     pause();
     if (act === 'reset') l.state = l.init();
     if (act === 'prev' || act === 'next') l.play(l.state, act === 'prev' ? -1 : 1);

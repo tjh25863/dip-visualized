@@ -27,33 +27,67 @@ lesson('7-1', '频域滤波的基本流程（6 步标准管线）', {
   kind: 'flow',
   shared: true,
   hint: '共享图像 · 点击上方 6 步全景流程图的任意一步，逐阶段查看图像怎样进出频域',
-  why: '把一幅空域照片送进频率域做滤波，绝不是“直接 FFT 再画图乘一下”那么简单：为什么要先乘 (−1)^(x+y)？逆变换回来为什么满屏棋盘格子？只有亲眼走一遍完整的 6 步标准管线，每一步的数学意义才会豁然开朗。',
+  why: '把一幅空域图像送进频率域做滤波，并非直接做 FFT 后相乘即可：为什么变换前要先乘 (−1)^(x+y)？逆变换回来为什么会出现正负交替的棋盘格？完整走完 6 步标准管线，每一步的数学作用都会清晰呈现。',
   principle: [
     '课件标准的频域滤波 6 步流程如下（以低通平滑为例）：',
     {
       ol: [
-        '<b>① 中心化调制：f(x, y) · (−1)^(x+y)</b> — 把偶数格乘 +1、奇数格乘 −1，提前为把频谱原点移到中央做准备。',
-        '<b>② 二维正变换（FFT）</b> — 得到已中心化的复数频谱 F(u, v)，正中央最亮点是直流平均灰度，越往外频率越高。',
-        '<b>③ 构造传递函数 H(u, v)</b> — 按频点到中心的距离 D(u, v) 生成 0～1 的权重模板（白色 1 通过，黑色 0 阻断）。',
-        '<b>④ 频域逐点相乘：G = F · H</b> — 把复数频谱 F 的实部与虚部分别乘以对应位置的实权重 H(u, v)，保留低频、衰减高频。',
-        '<b>⑤ 二维逆变换（IFFT）</b> — 把改好的频谱还原回空域；此时像素里还残留着第 1 步乘进去的交替正负号！',
-        '<b>⑥ 去调制还原：再乘 (−1)^(x+y)</b> — 同一位置连乘两次 (−1)^(x+y) 恒等于 +1，棋盘符号彻底消去，得到最终平滑后的实数图像！',
+        '<b>中心化调制：f(x, y) · (−1)^(x+y)</b> — 把偶数格乘 +1、奇数格乘 −1，提前使频谱原点移动到频率矩形正中央。',
+        '<b>二维正变换（FFT）</b> — 得到已中心化的复数频谱 F(u, v)，正中央最亮点是直流平均灰度，越往外频率越高。',
+        '<b>构造传递函数 H(u, v)</b> — 按频点到中心的距离 D(u, v) 生成 0～1 的权重模板（白色 1 通过，黑色 0 阻断）。',
+        '<b>频域逐点相乘：G = F · H</b> — 把复数频谱 F 的实部与虚部分别乘以对应位置的实权重 H(u, v)，保留低频、衰减高频。',
+        '<b>二维逆变换（IFFT）</b> — 把改好的频谱还原回空域；此时像素里仍残留第 1 步乘进去的交替正负号。',
+        '<b>去调制还原：再乘 (−1)^(x+y)</b> — 同一位置连乘两次 (−1)^(x+y) 恒等于 +1，正负棋盘消去，得到最终平滑后的实数图像。',
       ],
     },
   ],
-  overview: (s) =>
-    pipelineSvg(
-      [
-        { id: '1', tag: 'STEP 1', title: '中心化调制', sub: '乘 (−1)^(x+y)' },
-        { id: '2', tag: 'STEP 2', title: '二维 FFT', sub: '进入频率域' },
-        { id: '3', tag: 'STEP 3', title: '构造滤波器', sub: '生成 H(u,v)' },
-        { id: '4', tag: 'STEP 4', title: '逐点相乘', sub: 'G = F · H' },
-        { id: '5', tag: 'STEP 5', title: '二维 IFFT', sub: '回到空间域' },
-        { id: '6', tag: 'STEP 6', title: '还原亮度', sub: '再乘 (−1)^(x+y)' },
-      ],
-      s.stage,
-      '频域滤波六步标准流程',
-    ),
+  overview: (s) => {
+    const nodes = [
+      { id: '1', tag: 'STEP 1', title: '中心化调制', sub: '乘 (−1)^(x+y)' },
+      { id: '2', tag: 'STEP 2', title: '二维 FFT', sub: '进入频率域' },
+      { id: '3', tag: 'STEP 3', title: '构造滤波器', sub: '生成 H(u,v)' },
+      { id: '4', tag: 'STEP 4', title: '逐点相乘', sub: 'G = F · H' },
+      { id: '5', tag: 'STEP 5', title: '二维 IFFT', sub: '回到空间域' },
+      { id: '6', tag: 'STEP 6', title: '去调制还原', sub: '再乘 (−1)^(x+y)' },
+    ];
+    if (isNarrowScreen()) return mobileStepperHtml(nodes, s.stage);
+    const card = (id, x, w, title, sub, iconG) => {
+      let on = String(s.stage) === id;
+      return `<g class="flownode${on ? ' active' : ''}" data-stage="${id}" role="button" tabindex="0" style="cursor:pointer">${box(x, 8, w, 92, on ? pale : white, on ? blue : '#b9c6d8', on ? 2 : 1.25, 4)}${iconG}${txt(x + w / 2, 74, title, on ? blue : ink, 12, 'middle', sans, 'font-weight="600"')}${txt(x + w / 2, 90, sub, on ? blue : gray, 10, 'middle', mono)}</g>`;
+    };
+    // Mini graphical tiles (36x36 centered at x+w/2, y=16..52)
+    const checkerTile = (cx) =>
+      box(cx - 18, 16, 36, 36, '#e2e8f0', gray, 1) +
+      repeat(16, (k) => ((floor(k / 4) + (k % 4)) % 2 ? box(cx - 18 + (k % 4) * 9, 16 + floor(k / 4) * 9, 9, 9, '#64748b') : ''));
+    const specTile = (cx, masked) =>
+      box(cx - 18, 16, 36, 36, '#0f172a', gray, 1) +
+      (masked
+        ? dotAt(cx, 34, 10, '#1e3a8a', '#60a5fa', 1.2) + dotAt(cx, 34, 3.2, white)
+        : line(cx - 16, 34, cx + 16, 34, '#94a3b8', 1.1) + line(cx, 18, cx, 50, '#94a3b8', 1.1) + dotAt(cx, 34, 4, white));
+    const filterTile = (cx) =>
+      box(cx - 18, 16, 36, 36, '#0f172a', gray, 1) +
+      dotAt(cx, 34, 11, white, '#93c5fd', 1.2);
+    const smoothTile = (cx) =>
+      box(cx - 18, 16, 36, 36, '#e2e8f0', gray, 1) +
+      dotAt(cx, 34, 11, '#94a3b8') +
+      box(cx - 14, 42, 28, 7, '#64748b', 'none', 0, 2);
+
+    const xs = [6, 143, 280, 417, 554, 691],
+      w = 121;
+    let g =
+      card('1', xs[0], w, '中心化调制', '× (−1)^(x+y)', checkerTile(xs[0] + w / 2)) +
+      arrow(xs[0] + w, 54, xs[1] - 2, 54, gray, 1.3, 5) +
+      card('2', xs[1], w, '二维 FFT', '得频谱 F(u,v)', specTile(xs[1] + w / 2, false)) +
+      arrow(xs[1] + w, 54, xs[2] - 2, 54, gray, 1.3, 5) +
+      card('3', xs[2], w, '构造滤波器', `H(u,v) D₀=${s.d}`, filterTile(xs[2] + w / 2)) +
+      arrow(xs[2] + w, 54, xs[3] - 2, 54, gray, 1.3, 5) +
+      card('4', xs[3], w, '频域逐点相乘', 'G = F · H', specTile(xs[3] + w / 2, true)) +
+      arrow(xs[3] + w, 54, xs[4] - 2, 54, gray, 1.3, 5) +
+      card('5', xs[4], w, '二维 IFFT', '含棋盘残留', checkerTile(xs[4] + w / 2)) +
+      arrow(xs[4] + w, 54, xs[5] - 2, 54, gray, 1.3, 5) +
+      card('6', xs[5], w, '去调制还原', '平滑输出 g', smoothTile(xs[5] + w / 2));
+    return svg(820, 108, g, '频域滤波六步图形化流程图');
+  },
   onStage: (s, id) => {
     s.stage = id;
   },
@@ -123,50 +157,86 @@ lesson('7-1', '频域滤波的基本流程（6 步标准管线）', {
 lesson('7-2', '三种频域低通滤波器与因果链', {
   stars: 3,
   kind: 'observe',
+  hideDisabled: true,
   shared: true,
-  hint: '共享图像 · 拖动截止频率 D₀，同步观察「频谱通带圆 → 浅红被滤高频 → 照片模糊 → 边缘放大变宽」',
-  why: '光记住“截止频率越小，图像越模糊”只是死记硬背。要真正学懂频域低通滤波，必须亲眼看清一条完整的因果链：参数 D₀ 的改变，怎样一步步缩小频谱通带、削掉高频细节、拉宽空间过渡，最终让画面变模糊——同时搞懂理想、巴特沃思与高斯三种滤波器的分工。',
+  hint: '共享图像 · 调节截止频率 D₀ 追踪因果链，或切换「三低通同图对比」控制变量横向比较',
+  why: '仅仅记住“截止频率越小，图像越模糊”还不够。要真正理解频域低通滤波，需要看清一条完整因果链：D₀ 改变如何缩小频谱通带、削弱高频成分、拉宽边缘过渡并最终让画面变模糊，同时理解理想、巴特沃思与高斯三种低通滤波器的区别。',
   principle: [
-    '<b>什么是传递函数 H(u, v)？先看一个小数字例子</b>：假设某个高频分量的原始幅值是 <b>100</b>，在当前频率位置滤波器响应 H = <b>0.5</b>，那么滤波相乘后该频率就只剩下 <b>50</b>；如果 H = 0，该频率就被彻底砍掉。所谓频域滤波，就是给每个距离 D(u, v) 的频率分配一个 0～1 的保留比例！',
+    '<b>传递函数 H(u, v) 的数值直觉</b>：假设某个高频分量的原始幅值是 <b>100</b>，在当前频率位置滤波器响应 H = <b>0.5</b>，那么滤波相乘后该频率只剩下 <b>50</b>；若 H = 0，该频率被滤除。所谓频域滤波，就是按频率距离 D(u, v) 分别决定每个频率分量保留多少比例。',
     {
       table: [
         '低通类型|在截止点 D = D₀ 的保留比例|过渡特点|核心优缺点',
         [
-          ['理想低通 ILPF', '1（D≤D₀ 全通，D>D₀ 骤降为 0）', '垂直悬崖截断', '理论上最干脆，但空域产生强烈振铃（物理不可实现）'],
-          ['巴特沃思 BLPF', '<b>恒为 0.5</b>（无论阶数 n 是几！）', 'n 越小越平缓，n 越大越陡峭逼近理想', 'n=1 无振铃、n=2 轻微振铃且平滑好，最灵活的折中方案'],
-          ['高斯低通 GLPF', '<b>约 0.607</b>（e^(−1/2)）', '极其光滑的钟形衰减', '空域冲激响应仍为正高斯，<b>完全没有振铃</b>'],
+          ['理想低通 ILPF', '1（D≤D₀ 全通，D>D₀ 骤降为 0）', '垂直硬截断', '截断最陡峭，但空域产生明显振铃（物理不可实现）'],
+          ['巴特沃思 BLPF', '<b>恒为 0.5</b>（与阶数 n 无关）', 'n 越小越平缓，n 越大越陡峭逼近理想', 'n=1 无振铃、n=2 轻微振铃且平滑效果好，是常用折中方案'],
+          ['高斯低通 GLPF', '<b>约 0.607</b>（e^(−1/2)）', '光滑的钟形衰减', '连续模型下空域冲激响应仍为正高斯，无振铃现象'],
         ],
       ],
     },
   ],
   guide:
-    '<b>左图</b>同步画出三种低通曲线 H(D)（水平虚线标出 0.5 和 0.607，拖动蓝竖探针可读「原幅值 100 经滤波剩多少」）；<b>中图</b>在真实频谱上用蓝圈画通带、<b>浅红遮罩标出被衰减的高频区</b>；<b>右图</b>是滤波结果与右上角 <b>3× 局部边缘放大镜</b>，直接盯住边缘过渡带怎样变宽！',
+    '「因果链剖析」：左图对比三种低通曲线 H(D)（拖动蓝竖探针可读「原幅值 100 过滤后剩多少」）；中图在频谱上标出蓝圈通带与浅红衰减区；右图含右上角 3× 边缘放大框。切至「三低通同图对比」可在相同 D₀ 下并排对比三种滤波器及其局部放大边缘。',
   presets: [
-    { label: 'D₀ = 24（通带较宽，细节保留多）', state: { d: 24, n: 2, type: '巴特沃思', r: 24 } },
-    { label: 'D₀ = 8（通带收窄 → 因果链看变模糊）', state: { d: 8, n: 2, type: '巴特沃思', r: 8 } },
-    { label: '巴特沃思 1 阶 vs 6 阶（D₀ 处恒为 0.5）', state: { d: 12, n: 6, type: '巴特沃思', r: 12 } },
-    { label: '高斯低通（D₀ 处 ≈ 0.607，平滑无振铃）', state: { d: 10, n: 2, type: '高斯', r: 10 } },
+    { label: 'D₀ = 24（通带较宽，细节较多）', state: { view: '因果链剖析', d: 24, n: 2, type: '巴特沃思', r: 24 } },
+    { label: 'D₀ = 8（通带收窄，图像变模糊）', state: { view: '因果链剖析', d: 8, n: 2, type: '巴特沃思', r: 8 } },
+    { label: '三低通同图对比（同 D₀=10）', state: { view: '三低通同图对比', d: 10, n: 2, type: '巴特沃思', r: 10 } },
+    { label: '巴特沃思 6 阶（D₀ 处仍为 0.5）', state: { view: '因果链剖析', d: 12, n: 6, type: '巴特沃思', r: 12 } },
+    { label: '高斯低通（D₀ 处 ≈ 0.607）', state: { view: '因果链剖析', d: 10, n: 2, type: '高斯', r: 10 } },
   ],
   controls: [
+    choice('view', '观察模式', '因果链剖析|三低通同图对比'),
     range('d', '截止频率 D₀', 3, 36, 12),
     range('n', '巴特沃思阶数 n', 1, 6, 2),
     choice('type', '应用到照片的类型', '巴特沃思|高斯|理想'),
     range('r', '频率探针 D(u,v)', 0, 48, 12),
   ],
+  disabled: (s, k) => s.view === '三低通同图对比' && ['type', 'r'].includes(k),
   hit: { probe: setpoint('r', 49) },
   params: [
-    { key: 'd', name: '截止频率 D₀', meaning: '划分允许通过的低频半径大小', effect: '增大后频谱蓝圈扩大、保留更多高频，图像更清晰；减小则变模糊', watch: '中图频谱蓝圈与浅红区域、右图照片与局部放大镜' },
-    { key: 'n', name: '巴特沃思阶数 n', meaning: '控制巴特沃思曲线在 D₀ 附近的陡峭程度', effect: 'n 越大下降越急、越接近理想低通，但 D₀ 处始终钉死在 0.5', watch: '左图蓝虚线斜率（始终穿过 0.5 交点）' },
-    { key: 'r', name: '探针距离 D(u,v)', meaning: '某频率点到频谱中心的欧氏距离（越大频率越高）', effect: '移动左图竖直探针，直读该频率「原幅值 100 → 过滤后剩多少」', watch: '左图三色圆点与底部数值读数' },
-    { key: 'type', name: 'H(u,v) 类型', meaning: '决定中右两图实际应用哪一条传递函数曲线', effect: '切换理想/巴特沃思/高斯观察右图清晰度与边缘波纹差异', watch: '右图输出照片及右上角局部边缘放大镜' },
+    { key: 'd', name: '截止频率 D₀', meaning: '允许通过的低频半径范围', effect: '增大后频谱蓝圈扩大、保留更多高频，图像更清晰；减小则细节减少、图像更模糊', watch: '频谱通带圆、浅红衰减区与局部放大边缘' },
+    { key: 'n', name: '巴特沃思阶数 n', meaning: '控制巴特沃思曲线在 D₀ 附近的过渡陡峭度', effect: 'n 越大下降越陡、越接近理想低通，但 D₀ 处响应始终为 0.5', watch: '左图蓝虚线斜率与对比视图中巴特沃思边缘波纹' },
+    { key: 'r', name: '探针距离 D(u,v)', meaning: '某频率点到频谱中心的欧氏距离（越大频率越高）', effect: '移动左图竖直探针，直读该频率「原幅值 100 → 滤波后保留值」', watch: '左图三色圆点与底部数值读数' },
+    { key: 'type', name: 'H(u,v) 类型', meaning: '决定因果链视图中实际应用的滤波器类型', effect: '切换理想/巴特沃思/高斯观察右图清晰度与边缘波纹差异', watch: '右图输出照片及右上角局部边缘放大' },
   ],
   draw: (s) => {
     let colors = [red, blue, green],
       dashes = ['', '6 3', '8 3 2 3'],
       curves = filters.map((k, i) => [seq(49, (d) => low(d, s.d, k, s.n)), colors[i], dashes[i]]);
     let a = getImage('摄影师'),
-      F = fft2(a),
-      hMask = transfer((d) => low(d, s.d, s.type, s.n)),
+      F = fft2(a);
+    const makeCropOverlay = (imgArr) => {
+      let crop = raster((i, j) => clamp(imgArr[(28 + i) * N + (42 + j)]), 32);
+      return (
+        box(20 + (42 * 220) / N, 3 + (28 * 220) / N, (32 * 220) / N, (32 * 220) / N, 'none', '#f59e0b', 1.4) +
+        box(156, 7, 80, 80, white, '#f59e0b', 1.8) +
+        bitmap(crop, 158, 9, 76, 76, 32, true) +
+        pillTxt(196, 95, '3× 边缘放大', amber, 10)
+      );
+    };
+
+    if (s.view === '三低通同图对比') {
+      let outs = filters.map((k) => filtered(F, transfer((d) => low(d, s.d, k, s.n)))),
+        mses = outs.map((o) => mse(a, o));
+      rt(s).lp = { compare: true, mses };
+      return (
+        row(
+          photo('原始输入 f（黄框同区放大）', a, makeCropOverlay(a)),
+          photo(`理想低通 ILPF（MSE=${fix(mses[0], 1)}）`, outs[0], makeCropOverlay(outs[0])),
+        ) +
+        row(
+          photo(`巴特沃思 BLPF n=${s.n}（MSE=${fix(mses[1], 1)}）`, outs[1], makeCropOverlay(outs[1])),
+          photo(`高斯低通 GLPF（MSE=${fix(mses[2], 1)}）`, outs[2], makeCropOverlay(outs[2])),
+        ) +
+        note(
+          `相同截止频率 <b>D₀ = ${s.d}</b>`,
+          `<span style="color:${red}">理想 MSE ${fix(mses[0], 1)}</span>`,
+          `<span style="color:${blue}">巴特沃思(n=${s.n}) MSE ${fix(mses[1], 1)}</span>`,
+          `<span style="color:${green}">高斯 MSE ${fix(mses[2], 1)}</span>`,
+        )
+      );
+    }
+
+    let hMask = transfer((d) => low(d, s.d, s.type, s.n)),
       out = filtered(F, hMask),
       sp = spec(F, true);
     let rPx = (s.d * 220) / N,
@@ -175,19 +245,12 @@ lesson('7-2', '三种频域低通滤波器与因果链', {
         `<rect x="20" y="3" width="220" height="220" fill="#dc2626" opacity="0.28" mask="url(#m72)"/>` +
         dotAt(130, 113, rPx, 'none', '#60a5fa', 2) +
         pillTxt(130, 18, `D₀=${s.d} 蓝圈通带 / 浅红高频衰减`, '#1e3a8a', 10.5);
-    // Magnified 32x32 crop around a sharp edge (row 28..59, col 42..73) overlaid in top-right corner of output
-    let crop = raster((i, j) => clamp(out[(28 + i) * N + (42 + j)]), 32),
-      cropOverlay =
-        box(20 + (42 * 220) / N, 3 + (28 * 220) / N, (32 * 220) / N, (32 * 220) / N, 'none', '#f59e0b', 1.4) +
-        box(156, 7, 80, 80, white, '#f59e0b', 1.8) +
-        bitmap(crop, 158, 9, 76, 76, 32, true) +
-        pillTxt(196, 95, '黄框 3× 边缘放大', amber, 10);
     let keptPct = (100 * sum(hMask.map((v) => +(v >= 0.5)))) / (N * N);
-    s._lp = { vals: curves.map((c) => c[0][s.r]), keptPct, mseV: mse(a, out) };
+    rt(s).lp = { compare: false, vals: curves.map((c) => c[0][s.r]), keptPct, mseV: mse(a, out) };
     return (
       row(
         panel(
-          '① 三种低通曲线 H(D)（点击拖探针 D）',
+          '三种低通曲线 H(D)（点击拖探针 D）',
           plot(curves, {
             h: 224,
             hig: 1.05,
@@ -204,8 +267,8 @@ lesson('7-2', '三种频域低通滤波器与因果链', {
           300,
           228,
         ),
-        photo('② 频谱通带圆与被衰减高频（浅红）', sp, specOverlay, true),
-        photo(`③ ${s.type}低通结果（含局部放大）`, out, cropOverlay),
+        photo('频谱通带圆与被衰减高频（浅红）', sp, specOverlay, true),
+        photo(`${s.type}低通结果（含局部放大）`, out, makeCropOverlay(out)),
       ) +
       note(
         `在 D = ${s.r}（原幅值 100）：`,
@@ -217,9 +280,14 @@ lesson('7-2', '三种频域低通滤波器与因果链', {
     );
   },
   narrate: (s) => {
-    let { vals, keptPct } = s._lp,
+    let lp = rt(s).lp;
+    if (lp.compare) {
+      let [mI, mB, mG] = lp.mses;
+      return `在完全相同的截止频率 <b>D₀ = ${s.d}</b> 下并排观察 3× 边缘放大框：<b>理想低通（MSE=${fix(mI, 1)}）</b>边缘旁出现明暗波纹（振铃）；<b>${s.n} 阶巴特沃思（MSE=${fix(mB, 1)}）</b>${s.n <= 2 ? '过渡平缓、几乎无波纹' : '阶数较高，边缘附近开始出现可见振铃'}；<b>高斯低通（MSE=${fix(mG, 1)}）</b>过渡最为平滑自然。`;
+    }
+    let { vals, keptPct } = lp,
       curH = vals[filters.indexOf(s.type)];
-    return `<b>完整因果链（当前 ${s.type}低通，D₀ = ${s.d}）：</b><br>截止频率设为 <b>D₀ = ${s.d}</b> → 中图频谱通带圆仅覆盖全谱约 <b>${fix(keptPct, 1)}%</b> 的低频区 → 浅红色覆盖的高频成分（负责勾勒发丝、衣领等陡峭边缘）被大幅削弱 → 右图与黄框放大镜中边缘过渡带明显拉宽、图像${s.d <= 10 ? '<span class="warn">显著变模糊</span>' : s.d <= 18 ? '适度柔和去噪' : '大部分细节得以保留'}。<br>在当前探针 D = ${s.r} 处，若某频率原幅值为 100，经过 ${s.type}低通后仅保留 <b>${fix(100 * curH, 1)}</b>${s.r === s.d ? '（恰在截止点 D = D₀：巴特沃思恒为 50.0，高斯约 60.7！）' : '。'}`;
+    return `<b>因果链（当前 ${s.type}低通，D₀ = ${s.d}）：</b><br>截止频率设为 <b>D₀ = ${s.d}</b> → 中图频谱通带圆覆盖全谱约 <b>${fix(keptPct, 1)}%</b> 的低频区 → 浅红覆盖的高频成分（负责勾勒边缘与细小纹理）被衰减 → 右图与黄框放大区域中边缘过渡变宽，图像${s.d <= 10 ? '<span class="warn">明显模糊</span>' : s.d <= 18 ? '适度平滑' : '大部分细节得以保留'}。<br>在探针 D = ${s.r} 处，若某频率原幅值为 100，经过 ${s.type}低通后保留 <b>${fix(100 * curH, 1)}</b>${s.r === s.d ? '（恰在截止点 D = D₀：巴特沃思恒为 50.0，高斯约 60.7）。' : '。'}`;
   },
   formula: tex`H_{\rm ILPF}(D)=[D\le D_0],\qquad H_{\rm BLPF}(D)=\frac{1}{1+(D/D_0)^{2n}},\qquad H_{\rm GLPF}(D)=e^{-D^2/(2D_0^2)}`,
   symbols: 'D(u,v) = √[(u−M/2)² + (v−N/2)²] 为频点到中心的距离；D₀ 为截止频率；n 为巴特沃思阶数。',
@@ -227,7 +295,7 @@ lesson('7-2', '三种频域低通滤波器与因果链', {
     '<b>改变巴特沃思阶数 n 不会改变它在 D₀ 处的响应值</b>：因为 (D₀/D₀)^(2n) = 1^(2n) 恒为 1，所以 H_B(D₀) 永远等于 1/(1+1) = <b>0.5</b>！',
     '<b>频窄空宽法则</b>：D₀ 越小（频域允许通过的圆越窄），等价的空域模糊核反而越宽，画面也就越模糊。',
   ],
-  related: ['7-3', '理想低通和高阶巴特沃思边缘为何出现鬼影波纹？下一节专讲振铃！'],
+  related: ['7-3', '理想低通与高阶巴特沃思为何在边缘旁产生明暗波纹？下一节专门剖析振铃成因'],
 });
 
 // =========================================================================
@@ -238,24 +306,24 @@ lesson('7-3', '频域截断为什么会产生振铃现象', {
   kind: 'observe',
   shared: true,
   hint: '共享图像 · 切换理想 / 高阶巴特沃思 / 高斯低通，盯住中图红阴影负旁瓣与右图阶跃过冲',
-  why: '很多人背过“理想低通有振铃、高斯低通没有振铃”，却始终想不通：我只是在频谱里干净利落地切掉高频，凭什么照片平直的边缘旁边会长出一圈圈明暗交替的波纹（鬼影）？这一节用 4 张联动图把振铃的成因彻底讲透。',
+  why: '学习频域低通时常记住“理想低通有振铃、高斯低通无振铃”，却容易疑惑：只是在频谱中截断高频，为什么图像平直边缘旁会出现一圈圈明暗交替的波纹？本节通过联动图示剖析振铃的数学成因。',
   principle: [
-    '振铃现象的根源藏在<b>卷积定理（频域相乘 = 空域卷积）</b>里，只需三步就彻底打通：',
+    '振铃现象的根源来自<b>卷积定理（频域相乘等价于空域卷积）</b>，可通过以下三步理解：',
     {
       ol: [
-        '<b>① 频域越陡峭，空域冲激响应 h(x) 震荡越剧烈</b>：理想低通在频域是一个垂直截断的方波（圆盘），它的傅里叶逆变换是 <b>sinc 函数（sin x / x）</b>——除了中心正主峰，两侧还有一串不断正负交替的旁瓣，其中跌破零线的部分就是<b>负旁瓣</b>（图中浅红阴影）。',
-        '<b>② 用带负旁瓣的核去卷积一条阶跃边缘</b>：当滤波窗口从暗区滑向亮区时，先吞进正主峰使亮度上升；继续前移时，右侧的<b>负旁瓣</b>扫过暗区/亮区做减法，把刚爬上去的亮度又拉高冲过 1.0（<b>过冲</b>）或拉低跌破 0（<b>下冲</b>），来回摆动便形成了明暗交替的<b>振铃波纹</b>！',
-        '<b>③ 为什么高斯低通永远零振铃？</b>：因为高斯函数的傅里叶逆变换<b>仍然是处处大于 0 的高斯函数</b>，一个负旁瓣都没有！全正权重平均一条阶跃边缘，输出绝不可能超过最大值或低于最小值，因此彻底杜绝振铃。',
+        '<b>频域越陡峭，空域冲激响应 h(x) 振荡越明显</b>：理想低通在频域是垂直截断的方波（圆盘），它的傅里叶逆变换是 <b>sinc 函数（sin x / x）</b>——除中心正主峰外，两侧存在交替正负的旁瓣，跌破零线的部分即<b>负旁瓣</b>（图中浅红阴影）。',
+        '<b>带负旁瓣的核与阶跃边缘卷积产生过冲与波纹</b>：滤波窗口扫过阶跃边界时，正主峰使灰度上升，随后两侧的<b>负旁瓣</b>施加负权减法，使响应超过目标高度 1.0（<b>过冲</b>）或低于 0（<b>下冲</b>），来回振荡便形成明暗交替的<b>振铃波纹</b>。',
+        '<b>连续高斯低通无振铃</b>：连续高斯函数的傅里叶逆变换仍是处处大于 0 的正高斯函数，不含负旁瓣；全正权重加权平均阶跃边缘不会产生过冲。在有限网格的离散 FFT 实验中，若 D₀ 较大使频谱边界处存在微弱截断，才可能出现极微小的数值偏差。',
       ],
     },
   ],
   guide:
-    '<b>上排三图严格对应三步因果</b>：① 频域传递函数 H(D) 的截断陡峭度 → ② 对应的空域冲激响应 h(x)（<b>浅红阴影标出跌破零线的负旁瓣</b>）→ ③ 单位阶跃滤波输出（看蓝/红曲线在边缘处是否冲破 1.0 产生震荡波纹）。<b>下排</b>把当前选中的滤波器直接套在真实阶跃图上，亲眼看边缘旁边的亮暗条纹！',
+    '上排三图对应三步因果：频域传递函数 H(D) 的截断陡峭度 → 对应的空域冲激响应 h(x)（浅红阴影标出负旁瓣）→ 单位阶跃滤波输出（观察曲线是否超过 1.0）。下排将该滤波器直接作用于二维阶跃图，对照边缘两侧的明暗条纹。',
   presets: [
-    { label: '理想低通（强负旁瓣 → 剧烈振铃！）', state: { d: 8, n: 2, type: '理想' } },
-    { label: '2 阶巴特沃思（轻微负旁瓣 → 几乎无振铃）', state: { d: 8, n: 2, type: '巴特沃思' } },
-    { label: '6 阶巴特沃思（阶数太高 → 逼近理想出现振铃）', state: { d: 8, n: 6, type: '巴特沃思' } },
-    { label: '高斯低通（零负旁瓣 → 0.0% 过冲！）', state: { d: 8, n: 2, type: '高斯' } },
+    { label: '理想低通（强负旁瓣，明显振铃）', state: { d: 8, n: 2, type: '理想' } },
+    { label: '2 阶巴特沃思（轻微负旁瓣）', state: { d: 8, n: 2, type: '巴特沃思' } },
+    { label: '6 阶巴特沃思（高阶出现明显振铃）', state: { d: 8, n: 6, type: '巴特沃思' } },
+    { label: '高斯低通（D₀=8，平滑无振铃）', state: { d: 8, n: 2, type: '高斯' } },
   ],
   controls: [
     choice('type', '重点解剖滤波器', '理想|巴特沃思|高斯'),
@@ -289,22 +357,28 @@ lesson('7-3', '频域截断为什么会产生振铃现象', {
     let selIdx = filters.indexOf(s.type),
       overshoots = curves.map((c) => max(0, max(...c[2]) - 1) * 100),
       minLobes = curves.map((c) => min(...c[1]));
-    s._rg = { selIdx, overshoots, minLobes };
+    rt(s).rg = { selIdx, overshoots, minLobes };
 
     let F = fft2(getImage('阶跃边缘')),
       mask = transfer((d) => low(d, s.d, s.type, s.n)),
       outImg = filtered(F, mask);
 
-    // Put selected filter first in panel 2 so fillNeg shades the selected filter's negative lobes!
+    // Put selected filter first in panel 2 so fillNeg shades the selected filter's negative lobes
     let hSeries = [
       [curves[selIdx][1], colors[selIdx], dashes[selIdx]],
       ...filters.map((_, j) => (j === selIdx ? null : [curves[j][1], colors[j], dashes[j]])).filter(Boolean),
     ];
+    let lobeTag =
+      minLobes[selIdx] < -0.01
+        ? pillTxt(284, 24, '含负旁瓣 (< 0)', red, 10.5, 'end')
+        : minLobes[selIdx] < -1e-4
+          ? pillTxt(284, 24, '有限网格微小截断误差', amber, 10, 'end')
+          : pillTxt(284, 24, '无负旁瓣', green, 10.5, 'end');
 
     return (
       row(
         panel(
-          '① 频域传递函数 H(D)（看陡峭度）',
+          '频域传递函数 H(D)（看陡峭度）',
           plot(
             curves.map((c, j) => [c[0], colors[j], dashes[j]]),
             {
@@ -318,7 +392,7 @@ lesson('7-3', '频域截断为什么会产生振铃现象', {
           202,
         ),
         panel(
-          `② 空域冲激响应 h(x)（红影=${s.type}负旁瓣）`,
+          `空域冲激响应 h(x)（红影=${s.type}负旁瓣）`,
           plot(hSeries, {
             probe: 32,
             l: -0.28,
@@ -326,12 +400,12 @@ lesson('7-3', '频域截断为什么会产生振铃现象', {
             fillNeg: true,
             ticks: [[0, -32], [32, 0], [64, 32]],
             x: 41,
-          }) + (minLobes[selIdx] < -0.01 ? pillTxt(220, 152, '负旁瓣 (< 0)', red, 10.5, 'start') : pillTxt(216, 146, '处处 ≥ 0，无负旁瓣', green, 10.5, 'middle')),
+          }) + lobeTag,
           300,
           202,
         ),
         panel(
-          '③ 单位阶跃输出（冲破 1.0 即振铃）',
+          '单位阶跃输出（超出 1.0 即过冲振铃）',
           plot(
             [...curves.map((c, j) => [c[2], colors[j], dashes[j]]), [signal.slice(32, 97), '#94a3b8', '2 2']],
             {
@@ -350,27 +424,30 @@ lesson('7-3', '频域截断为什么会产生振铃现象', {
       note(
         ...filters.map(
           (k, i) =>
-            `<span style="color:${colors[i]}">${k}：最低旁瓣 ${fix(minLobes[i], 2)} · 过冲 <b>${fix(overshoots[i], 1)}%</b></span>`,
+            `<span style="color:${colors[i]}">${k}：最低旁瓣 ${fix(minLobes[i], 3)} · 过冲 <b>${fix(overshoots[i], 1)}%</b></span>`,
         ),
       ) +
       row(
         photo('二维输入（阶跃边缘）', getImage('阶跃边缘')),
         photo(`${s.type}低通 2D 传递函数`, shift(mask).map((v) => v * 255)),
-        photo(`${s.type}低通 2D 输出（盯住边缘两侧条纹）`, outImg),
+        photo(`${s.type}低通 2D 输出（观察边缘两侧）`, outImg),
       )
     );
   },
   narrate: (s) => {
-    let { selIdx, overshoots, minLobes } = s._rg,
+    let { selIdx, overshoots, minLobes } = rt(s).rg,
       ov = overshoots[selIdx],
       ml = minLobes[selIdx];
     if (s.type === '理想')
-      return `<span class="warn">剧烈振铃！</span> 理想低通在 D₀ = ${s.d} 处垂直截断 → 上中图空域冲激响应跌破零线形成深红<b>负旁瓣（最低 ${fix(ml, 2)}）</b> → 卷积阶跃边缘后产生高达 <b>+${fix(ov, 1)}%</b> 的向上过冲与来回震荡 → 下右图阶跃边界左右出现一排清晰的明暗鬼影条纹！`;
-    if (s.type === '高斯')
-      return `<span class="ok">完全零振铃！</span> 高斯低通在频域平滑衰减 → 它的逆变换仍是处处非负的高斯函数（最低值 <b>${fix(ml, 3)} ≥ 0</b>，零负旁瓣） → 阶跃响应单调平滑过渡，过冲为 <b>0.0%</b>，下右图边缘柔和干净、绝无条纹鬼影！`;
+      return `<span class="warn">当前阶跃响应出现明显过冲与振荡：</span> 理想低通在 D₀ = ${s.d} 处垂直截断，上中图空域冲激响应跌破零线形成较深的<b>负旁瓣（最低 ${fix(ml, 3)}）</b>，卷积阶跃边缘后产生 <b>+${fix(ov, 1)}%</b> 的向上过冲与振荡，下右图边缘两侧可见明暗交替的振铃条纹。`;
+    if (s.type === '高斯') {
+      if (ml >= -1e-4)
+        return `<span class="ok">连续理论与当前离散实验一致无振铃：</span> 高斯低通在频域平滑衰减，其傅里叶逆变换仍是处处非负的高斯函数（当前实测最低值 <b>${fix(ml, 4)}</b>，阶跃过冲 <b>${fix(ov, 1)}%</b>），下右图边缘过渡柔和，无振铃波纹。`;
+      return `<span class="ok">区分连续高斯模型与有限离散 FFT 实验：</span> 理想连续高斯低通的空域冲激响应处处大于 0，理论上严格无振铃。在当前 128 点有限离散网格中，因截止频率 D₀ = ${s.d} 较大，高斯频谱尾端在奈奎斯特边界（D = 64）处略有截断，带来极微小的数值偏差（实测最低值 <b>${fix(ml, 4)}</b>，过冲仅 <b>${fix(ov, 2)}%</b>），肉眼几乎不可见，与理想低通（过冲 +${fix(overshoots[0], 1)}%）有本质差异。`;
+    }
     return s.n <= 2
-      ? `<span class="ok">${s.n} 阶巴特沃思：极佳折中。</span> 过渡较平缓，空域负旁瓣很浅（${fix(ml, 3)}），阶跃过冲仅 <b>${fix(ov, 1)}%</b>，肉眼几乎看不到振铃。把阶数 n 调到 6 观察它如何迅速逼近理想低通并产生强烈振铃！`
-      : `<span class="warn">${s.n} 阶巴特沃思已出现明显振铃！</span> 阶数升高使曲线在 D₀ 处陡然变直 → 空域负旁瓣加深至 <b>${fix(ml, 2)}</b> → 阶跃过冲升至 <b>+${fix(ov, 1)}%</b>，下右图边缘旁出现波纹。`;
+      ? `<span class="ok">${s.n} 阶巴特沃思：平缓过渡折中方案。</span> 空域负旁瓣很浅（${fix(ml, 3)}），阶跃过冲仅 <b>${fix(ov, 1)}%</b>，视觉上几乎无明显振铃。将阶数 n 增至 6 可观察其向理想低通逼近并引发振铃。`
+      : `<span class="warn">${s.n} 阶巴特沃思出现较明显振铃：</span> 阶数升高使曲线在 D₀ 处趋于陡峭，空域负旁瓣加深至 <b>${fix(ml, 3)}</b>，阶跃过冲升至 <b>+${fix(ov, 1)}%</b>，下右图边缘旁出现可见波纹。`;
   },
   formula: tex`\operatorname{rect}\!\left(\frac{D}{2D_0}\right)\xleftrightarrow{\;\mathcal F^{-1}\;}\operatorname{sinc}\text{（含负旁瓣→振铃）},\qquad e^{-D^2/(2D_0^2)}\xleftrightarrow{\;\mathcal F^{-1}\;}e^{-2\pi^2 D_0^2 r^2}>0\text{（无振铃）}`,
   symbols: 'sinc 函数的负旁瓣是振铃的直接元凶；高斯函数经傅里叶逆变换后仍恒正，故永远无振铃。',
@@ -432,16 +509,19 @@ lesson('7-4', '频域高通、高频提升与高频加强', {
       res = filtered(f, transfer((d) => 1 - low(d, s.d, s.type, 2))),
       out = a.map((v, i) => s.a * v + s.b * res[i]),
       clipPct = (100 * out.filter((x) => x < -1e-5 || x > 255.00001).length) / out.length;
-    s._hp = { avg: mean(out), clipPct };
+    rt(s).hp = { avg: mean(out), clipPct };
     return (
       row(photo('原图 f', a), photo('高通细节残差（中灰 = 0）', res.map((v) => clamp(128 + v))), photo(`输出 · ${s.mode}（a=${s.a}, b=${s.b}）`, out.map((v) => clamp(v)))) +
       note(`零频增益 H(0,0) = <b>${s.a}</b>`, `输出均灰 ${fix(mean(out), 1)}`, `超出 [0,255] 截断像素 <b>${fix(clipPct, 1)}%</b>`)
     );
   },
   narrate: (s) => {
+    let { avg, clipPct } = rt(s).hp;
+    if (s.b === 0)
+      return `高频系数 <b>b = 0</b>，未叠加任何高通细节残差，输出仅为原图按比例 <b>a = ${s.a}</b> 缩放的结果（均值 ${fix(avg, 1)}）。增大 b 可观察边缘锐化效果。`;
     if (s.a === 0)
-      return `<span class="warn">纯高通模式（a = 0）</span>：直流分量 H(0,0) = 0 被彻底砍掉，所有平坦区域变黑（均值仅 ${fix(s._hp.avg, 1)}），画面中只剩亮边轮廓。把 a 调到 1 即可把正常背景请回来！`;
-    return `<b>${s.mode}（H = ${s.a} + ${s.b}·H_hp）</b>：常数 a = ${s.a} 保护了零频直流使背景亮度自然（均值 ${fix(s._hp.avg, 1)}），系数 b = ${s.b} 把中图的边缘细节叠加回原图；${s._hp.clipPct > 12 ? `<span class="warn">注意已有 ${fix(s._hp.clipPct, 1)}% 像素超出 0～255 发生截断</span>，b 过大易出现刺眼白边与噪声放大。` : '轮廓明显更锐利且背景自然。'}`;
+      return `<span class="warn">纯高通模式（a = 0）：</span> 直流分量 H(0,0) = 0 被滤除，平坦区域亮度趋近 0（均值 ${fix(avg, 1)}），画面中仅保留亮边轮廓。将 a 调至 1 即可恢复正常背景亮度。`;
+    return `<b>${s.mode}（H = ${s.a} + ${s.b}·H_hp）：</b> 常数 a = ${s.a} 保留零频直流使背景亮度自然（均值 ${fix(avg, 1)}），系数 b = ${s.b} 把中图的边缘细节叠加回原图；${clipPct > 12 ? `<span class="warn">当前有 ${fix(clipPct, 1)}% 的像素超出 [0, 255] 被截断</span>，b 过大易导致边缘过曝与噪声放大。` : '边缘清晰度提升且背景自然。'}`;
   },
   formula: tex`H_{\rm hp}=1-H_{\rm lp},\qquad H_{\rm hfe}(u,v)=a+b\,H_{\rm hp}(u,v)`,
   symbols: 'H_hp 为高通传递函数；a ≥ 0 保留零频背景，b > 1 放大高频边缘；高频提升是 b = 1、a = A − 1 的特例。',
@@ -461,31 +541,51 @@ lesson('8-1', '图像退化模型与周期噪声复原', {
     '<b>先彻底分清「图像增强」与「图像复原」</b>：两者目的都是改善图像质量，但<b>图像增强是主观过程</b>（不追究照片怎么坏的，只让人眼看起来舒服）；<b>图像复原是客观过程</b>（先建立物理退化模型 <b>g = h ∗ f + η</b>，再尽可能客观地求逆恢复出原始图像的最优估值 f̂）。',
     {
       ul: [
-        '<b>周期噪声的频域突破口</b>：空域里周期条纹铺满整张照片，用均值/中值根本抹不掉（抹掉条纹照片也全糊了）；但在频域里，一条规则正弦条纹只浓缩为<b>关于原点共轭对称的一对孤立亮点</b>！',
-        '<b>陷波滤波器（精准狙击）</b>：只在频谱上挖掉那一对对称亮点的小邻域，几乎不伤其他正常纹理，复原均方误差 MSE 骤降！',
-        '<b>带阻滤波器（伤及无辜）</b>：把与干扰点同半径的一整圈环形频带全删掉，半径相近的正常画面纹理也会一并被破坏。',
+        '<b>周期噪声的频域特性</b>：空域里周期条纹遍布整幅图像，普通平滑滤波难以在不糊化画面的前提下消除；但在频域里，一条正弦条纹只集中为<b>关于原点共轭对称的一对离散亮点</b>。',
+        '<b>陷波滤波器（定点阻断）</b>：只在频谱上阻断该对对称亮点的小邻域，对其他方向和频率的正常纹理影响很小，均方误差 MSE 明显降低。',
+        '<b>带阻滤波器（环形阻断）</b>：阻断与干扰点同半径的一整圈环形频带，同半径其他方向的正常画面纹理会一并受损。',
       ],
     },
   ],
-  overview: () =>
-    pipelineSvg(
-      [
-        { title: '原始图像 f', sub: '理想清晰图', click: false },
-        { title: '退化系统 h', sub: '空域卷积 h∗f', click: false },
-        { title: '叠加噪声 +η', sub: '观测图 g=h∗f+η', tint: rose, stroke: red, click: false },
-        { title: '频域/空域复原', sub: '陷波 / 排序滤波', tint: pale, stroke: blue, click: false },
-        { title: '最优估值 f̂', sub: '最小化 MSE', tint: mint, stroke: green, click: false },
-      ],
-      '',
-      '图像退化与复原模型',
-    ),
+  overview: (s) => {
+    const nodes = [
+      { title: '原始图像 f(x,y)', sub: '理想清晰图', click: false },
+      { title: '退化函数 H', sub: '空域卷积 h ∗ f', click: false },
+      { title: '加性噪声 + η(x,y)', sub: `当前：${s.type}噪声 → 观测 g`, tint: rose, stroke: red, click: false },
+      { title: '复原滤波器', sub: `当前：${s.mode}复原`, tint: pale, stroke: blue, click: false },
+      { title: '复原估值 f̂(x,y)', sub: '尽量逼近原始 f', tint: mint, stroke: green, click: false },
+    ];
+    if (isNarrowScreen()) return mobileStepperHtml(nodes, '');
+    // Textbook signal-flow block diagram with circular '+' summing junction for additive noise
+    const blk = (x, y, w, h, title, sub, fill = white, stroke = '#94a3b8', col = ink) =>
+      box(x, y, w, h, fill, stroke, 1.35, 4) +
+      txt(x + w / 2, y + 20, title, col, 12.5, 'middle', sans, 'font-weight="600"') +
+      txt(x + w / 2, y + 39, sub, gray, 10.5, 'middle', mono);
+    let g =
+      blk(12, 48, 122, 54, '原始图像 f', '输入信号') +
+      arrow(134, 75, 174, 75, ink, 1.4, 6) +
+      blk(176, 48, 134, 54, '退化系统 H', '卷积 h ∗ f') +
+      arrow(310, 75, 356, 75, ink, 1.4, 6) +
+      // Additive noise entering from top into circular '+' summing junction
+      box(322, 4, 106, 26, rose, red, 1.2, 4) +
+      txt(375, 17, `噪声 η (${s.type})`, red, 11, 'middle', sans, 'font-weight="600"') +
+      arrow(375, 30, 375, 57, red, 1.4, 5) +
+      dotAt(375, 75, 17, white, red, 1.5) +
+      txt(375, 75, '+', red, 20) +
+      arrow(392, 75, 444, 75, ink, 1.4, 6) +
+      txt(418, 62, 'g(x,y)', ink, 11, 'middle', mono) +
+      blk(446, 48, 168, 54, '客观复原滤波器', `当前：${s.mode}复原`, pale, blue, blue) +
+      arrow(614, 75, 658, 75, blue, 1.4, 6) +
+      blk(660, 48, 148, 54, '最优估值 f̂(x,y)', '最小化 MSE', mint, green, green);
+    return svg(820, 112, g, '图像退化与复原信号流框图');
+  },
   guide:
-    '上排对比<b>原图 f → 退化图 g → 复原估值 f̂</b>；下排左图是观测图频谱（<b>红圈/红环标出将被阻断的频率区域</b>，直接点击噪点亮点可移动中心！），下中图是纯噪声频谱，下右图是噪声残差直方图。',
+    '上排对比原图 f、退化图 g 与复原估值 f̂；下排左图为观测图频谱（红圈或红环标出阻断区域，点击对称噪点可移动中心），下中图为纯噪声频谱，下右图为噪声残差直方图。',
   presets: [
-    { label: '周期条纹 → 陷波精准去噪（MSE 骤降）', state: { type: '周期', p: 42, mode: '陷波', r: 1, u: 5, v: 11 } },
-    { label: '周期条纹 → 宽带阻（看整圈误伤纹理）', state: { type: '周期', p: 42, mode: '带阻', r: 8, u: 5, v: 11 } },
-    { label: '周期条纹 → 错用空域均值（条纹去不掉）', state: { type: '周期', p: 42, mode: '均值', r: 1, u: 5, v: 11 } },
-    { label: '高斯噪声 → 频谱分散全图（看残差钟形）', state: { type: '高斯', p: 25, mode: '均值', r: 2, u: 5, v: 11 } },
+    { label: '周期条纹 · 陷波定点去噪', state: { type: '周期', p: 42, mode: '陷波', r: 1, u: 5, v: 11 } },
+    { label: '周期条纹 · 宽带阻对照', state: { type: '周期', p: 42, mode: '带阻', r: 8, u: 5, v: 11 } },
+    { label: '周期条纹 · 空域均值对照', state: { type: '周期', p: 42, mode: '均值', r: 1, u: 5, v: 11 } },
+    { label: '高斯噪声 · 频谱分散特征', state: { type: '高斯', p: 25, mode: '均值', r: 2, u: 5, v: 11 } },
   ],
   controls: [
     choice('type', '退化噪声类型', '周期|高斯|椒盐'),
@@ -502,8 +602,8 @@ lesson('8-1', '图像退化模型与周期噪声复原', {
     },
   },
   params: [
-    { key: 'type', name: '噪声类型', meaning: '周期（对称亮星）、高斯（分散全谱）或椒盐（空域脉冲）', effect: '不同噪声在频谱和直方图上留下完全不同的指纹', watch: '下中图「噪声频谱」与下右图「残差直方图」' },
-    { key: 'mode', name: '复原滤波器', meaning: '选择频域陷波、带阻，或空域中值、均值', effect: '周期噪声下陷波效果碾压其余三者', watch: '上右图复原清晰度与底部均方误差 MSE' },
+    { key: 'type', name: '噪声类型', meaning: '周期（对称亮星）、高斯（分散全谱）或椒盐（空域脉冲）', effect: '不同噪声在频谱和直方图上呈现不同的分布特征', watch: '下中图「噪声频谱」与下右图「残差直方图」' },
+    { key: 'mode', name: '复原滤波器', meaning: '选择频域陷波、带阻，或空域中值、均值', effect: '周期噪声下陷波滤波定点阻断干扰频点，误差显著低于其余三者', watch: '上右图复原清晰度与底部均方误差 MSE' },
     { key: 'r', name: '阻带半径', meaning: '频域红圈/红环挖除的频率格半径', effect: '半径越大，误删的正常图像频点越多，画质越易受损', watch: '下左图红色阻断面积与 MSE 变化' },
   ],
   draw: (s) => {
@@ -521,7 +621,7 @@ lesson('8-1', '图像退化模型与周期噪声复原', {
       out = (spatial ? blur(b, 3, s.mode) : filtered(f, h)).map((v) => clamp(v)),
       mBefore = mse(a, b),
       mAfter = mse(a, out);
-    s._res = { mBefore, mAfter, onTarget: abs(s.u) === 5 && s.v === Math.sign(s.u) * 11 };
+    rt(s).res = { mBefore, mAfter, onTarget: abs(s.u) === 5 && s.v === Math.sign(s.u) * 11 };
 
     let r0 = hypot(s.u, s.v),
       rIn = (max(0, r0 - s.r) * 220) / N,
@@ -562,16 +662,16 @@ lesson('8-1', '图像退化模型与周期噪声复原', {
     );
   },
   narrate: (s) => {
-    let { mBefore, mAfter, onTarget } = s._res;
+    let { mBefore, mAfter, onTarget } = rt(s).res;
     if (s.type === '周期' && s.mode === '陷波')
       return onTarget
-        ? `<span class="ok">精准命中周期干扰 ±(5, 11)！</span> 陷波只挖去一对共轭对称小红圈，几乎不伤其他频率，MSE 从 <b>${fix(mBefore, 1)}</b> 暴跌至 <b>${fix(mAfter, 1)}</b>，斜条纹瞬间消失！`
-        : `<span class="warn">红圈偏离了真实干扰点 ±(5, 11)</span>：挖错了频率位置不仅去不掉条纹（MSE = ${fix(mAfter, 1)}），还会误伤原图正常成分。点「陷波精准去噪」预设或直接点击频谱里对称的亮星！`;
+        ? `<span class="ok">准确命中周期干扰 ±(5, 11)：</span> 陷波仅阻断一对共轭对称的小邻域，对正常画面频率影响很小，MSE 从 <b>${fix(mBefore, 1)}</b> 显著降至 <b>${fix(mAfter, 1)}</b>，斜条纹基本消除。`
+        : `<span class="warn">阻带中心偏离真实干扰点 ±(5, 11)：</span> 挖除错误频率既无法去除条纹（MSE = ${fix(mAfter, 1)}），又会损失原图正常纹理。可点击频谱中对称的亮星重新对准。`;
     if (s.type === '周期' && s.mode === '带阻')
-      return `带阻把半径 ≈ ${fix(hypot(s.u, s.v), 1)} 周围<b>整整一圈红色环带</b>全删了 → 虽然条纹被压制，但同半径各个方向的正常画面纹理也遭殃（尤其 r=${s.r} 较大时，MSE = ${fix(mAfter, 1)} 远不如陷波精准）。`;
+      return `带阻滤波移除了半径 ≈ ${fix(hypot(s.u, s.v), 1)} 附近的整圈环形频带：虽能抑制条纹，但同半径其他方向的正常画面纹理也一并受影响（MSE = ${fix(mAfter, 1)}，精度低于定点陷波）。`;
     if (s.type === '周期')
-      return `面对铺满全图的周期条纹，空域 ${s.mode}滤波只能局部平滑，根本无法精准剔除固定频率条纹（MSE 仍高达 ${fix(mAfter, 1)}）。切到「陷波」体会频域复原的降维打击！`;
-    return `观察下中图「纯噪声频谱」：${s.type}噪声能量弥漫在整个频谱平面，并不集中于少数亮星，因此无法靠挖几个陷波点消除，需要转回空域用均值/中值/阿尔法均值统计滤波复原。`;
+      return `面对铺满全图的周期条纹，空域 ${s.mode}滤波仅做局部邻域平滑，难以有效剔除固定频率条纹（MSE 为 ${fix(mAfter, 1)}）；切换为频域「陷波」可观察定点复原的效果差异。`;
+    return `观察下中图「纯噪声频谱」：${s.type}噪声能量弥漫在整个频谱平面，并不集中于少数离散频点，因此不适合靠少数陷波点消除，需要转回空域用均值、中值或阿尔法均值滤波器复原。`;
   },
   formula: tex`g(x,y)=h(x,y)*f(x,y)+\eta(x,y),\qquad \widehat F(u,v)=H_{\rm notch}(u,v)\,G(u,v)`,
   symbols: 'f 为原图，h 为退化系统，η 为加性噪声，g 为观测图；因频谱共轭对称，陷波滤波器 H_notch 必成对对称出现。',
@@ -603,45 +703,81 @@ function adaptiveStep(s, d) {
 }
 
 function adaptiveFlowSvg(r, done, maxW) {
-  // Textbook orthogonal SVG decision diagram of Level A & Level B, dynamically highlighting the exact path!
+  // Textbook orthogonal SVG decision flowchart with true decision diamonds (<polygon>) and responsive vertical mobile layout.
   let aPass = r.ok,
     bPass = done && r.ok && r.keep,
     bFail = done && r.ok && !r.keep,
     aGrow = !aPass && r.w < maxW,
     aLimit = !aPass && r.w >= maxW;
+
   const nd = (x, y, w, h, title, sub, active, accent = blue, fill = pale) =>
     box(x, y, w, h, active ? fill : white, active ? accent : '#b9c6d8', active ? 2 : 1.2, 4) +
-    txt(x + w / 2, y + (sub ? h * 0.36 : h * 0.5), title, active ? accent : ink, 12.5, 'middle', sans, 'font-weight="600"') +
-    (sub ? txt(x + w / 2, y + h * 0.72, sub, active ? accent : gray, 11, 'middle', mono) : '');
+    txt(x + w / 2, y + (sub ? h * 0.36 : h * 0.5), title, active ? accent : ink, 12, 'middle', sans, 'font-weight="600"') +
+    (sub ? txt(x + w / 2, y + h * 0.72, sub, active ? accent : gray, 10.5, 'middle', mono) : '');
+
+  const diamond = (cx, cy, rx, ry, title, sub, active, accent = blue, fill = pale) =>
+    `<polygon points="${cx},${cy - ry} ${cx + rx},${cy} ${cx},${cy + ry} ${cx - rx},${cy}" fill="${active ? fill : white}" stroke="${active ? accent : '#b9c6d8'}" stroke-width="${active ? 2 : 1.25}"/>` +
+    txt(cx, cy - 8, title, active ? accent : ink, 11.5, 'middle', sans, 'font-weight="600"') +
+    txt(cx, cy + 10, sub, active ? accent : gray, 10, 'middle', mono);
+
+  if (isNarrowScreen()) {
+    let m =
+      nd(18, 10, 206, 46, `取 ${r.w}×${r.w} 窗口排序`, `lo=${r.lo} m=${r.m} hi=${r.hi}`, true, blue, pale) +
+      arrow(121, 56, 121, 74, blue, 1.5, 5) +
+      diamond(121, 114, 104, 38, 'A 层：中值非脉冲？', `${r.lo} < ${r.m} < ${r.hi} (${aPass ? '是' : '否'})`, true, aPass ? green : amber, aPass ? mint : lemon) +
+      // A -> No -> right-hand expand box -> loops cleanly UP & LEFT back to sort box (zero line crossings!)
+      arrow(225, 114, 244, 114, !aPass ? amber : '#cbd5e1', !aPass ? 1.8 : 1.1, 5) +
+      pillTxt(234, 101, '否', !aPass ? amber : gray, 10.5) +
+      nd(246, 86, 86, 56, aLimit ? `达上限 ${maxW}` : `扩至 ${r.w + 2}×${r.w + 2}`, aLimit ? `输出 ${r.m}` : '回退重试', !aPass, aLimit ? red : amber, aLimit ? rose : lemon) +
+      path([[289, 86], [289, 33], [228, 33]], aGrow ? amber : '#cbd5e1', aGrow ? 1.8 : 1.1, 'none', aGrow ? '' : '4 3') +
+      arrow(234, 33, 224, 33, aGrow ? amber : '#cbd5e1', aGrow ? 1.8 : 1.1, 5) +
+      // A -> Yes -> clean orthogonal step down to B diamond
+      path([[121, 152], [121, 168], [170, 168], [170, 180]], aPass ? green : '#cbd5e1', aPass ? 1.8 : 1.1) +
+      arrow(170, 176, 170, 184, aPass ? green : '#cbd5e1', aPass ? 1.8 : 1.1, 5) +
+      pillTxt(106, 162, '是', aPass ? green : gray, 11) +
+      diamond(170, 224, 116, 38, 'B 层：中心非脉冲？', `${r.lo} < ${r.v} < ${r.hi} (${!aPass ? '待定' : r.keep ? '是' : '否'})`, aPass && done, bPass ? green : bFail ? blue : gray, bPass ? mint : bFail ? pale : white) +
+      // B -> Yes (left) & No (right)
+      path([[110, 262], [84, 262], [84, 294]], bPass ? green : '#cbd5e1', bPass ? 1.8 : 1.1) +
+      arrow(84, 288, 84, 298, bPass ? green : '#cbd5e1', bPass ? 1.8 : 1.1, 5) +
+      pillTxt(72, 278, '是', bPass ? green : gray, 11) +
+      path([[230, 262], [256, 262], [256, 294]], bFail || aLimit ? blue : '#cbd5e1', bFail || aLimit ? 1.8 : 1.1) +
+      arrow(256, 288, 256, 298, bFail || aLimit ? blue : '#cbd5e1', bFail || aLimit ? 1.8 : 1.1, 5) +
+      pillTxt(268, 278, '否', bFail ? blue : gray, 11) +
+      nd(12, 300, 146, 52, '保留原中心像素', `输出 ${r.v}`, bPass, green, mint) +
+      nd(182, 300, 146, 52, '改用窗口中值', `输出 ${r.m}`, bFail || aLimit, blue, pale);
+    return svg(340, 362, m, '自适应中值滤波 A/B 层竖版决策流程图');
+  }
 
   let s =
-    nd(12, 26, 134, 54, `取 ${r.w}×${r.w} 窗排序`, `lo=${r.lo} m=${r.m} hi=${r.hi}`, true, blue, pale) +
-    arrow(146, 53, 182, 53, blue, 1.6) +
-    nd(182, 18, 186, 70, 'A 层：中值非脉冲？', `${r.lo} < ${r.m} < ${r.hi} (${aPass ? '是' : '否'})`, true, aPass ? green : amber, aPass ? mint : lemon) +
+    nd(10, 36, 134, 54, `取 ${r.w}×${r.w} 窗排序`, `lo=${r.lo} m=${r.m} hi=${r.hi}`, true, blue, pale) +
+    arrow(144, 63, 174, 63, blue, 1.6, 5) +
+    diamond(266, 63, 92, 44, 'A 层：中值非脉冲？', `${r.lo} < ${r.m} < ${r.hi} (${aPass ? '是' : '否'})`, true, aPass ? green : amber, aPass ? mint : lemon) +
     // A -> Yes -> B
-    arrow(368, 53, 424, 53, aPass ? green : gray, aPass ? 2 : 1.2) +
-    pillTxt(396, 40, '是', aPass ? green : gray, 11.5) +
-    nd(424, 18, 184, 70, 'B 层：中心非脉冲？', `${r.lo} < ${r.v} < ${r.hi} (${!aPass ? '跳过' : r.keep ? '是' : '否'})`, aPass && done, bPass ? green : bFail ? blue : gray, bPass ? mint : bFail ? pale : white) +
+    arrow(358, 63, 404, 63, aPass ? green : gray, aPass ? 2 : 1.2, 5) +
+    pillTxt(381, 49, '是', aPass ? green : gray, 11.5) +
+    diamond(496, 63, 92, 44, 'B 层：中心非脉冲？', `${r.lo} < ${r.v} < ${r.hi} (${!aPass ? '跳过' : r.keep ? '是' : '否'})`, aPass && done, bPass ? green : bFail ? blue : gray, bPass ? mint : bFail ? pale : white) +
     // B -> Yes -> keep center
-    arrow(608, 38, 660, 38, bPass ? green : gray, bPass ? 2 : 1.2) +
+    path([[588, 63], [614, 63], [614, 38]], bPass ? green : gray, bPass ? 2 : 1.2) +
+    arrow(614, 38, 656, 38, bPass ? green : gray, bPass ? 2 : 1.2, 5) +
     pillTxt(634, 26, '是', bPass ? green : gray, 11) +
-    nd(660, 14, 148, 46, '保留原中心像素', `输出 ${r.v}`, bPass, green, mint) +
+    nd(658, 15, 150, 46, '保留原中心像素', `输出 ${r.v}`, bPass, green, mint) +
     // B -> No -> use med
-    arrow(608, 72, 660, 72, bFail || aLimit ? blue : gray, bFail ? 2 : 1.2) +
-    pillTxt(634, 62, '否', bFail ? blue : gray, 11) +
-    nd(660, 68, 148, 46, '改用窗口中值', `输出 ${r.m}`, bFail || aLimit, blue, pale) +
+    path([[588, 63], [614, 63], [614, 90]], bFail || aLimit ? blue : gray, bFail ? 2 : 1.2) +
+    arrow(614, 90, 656, 90, bFail || aLimit ? blue : gray, bFail ? 2 : 1.2, 5) +
+    pillTxt(634, 79, '否', bFail ? blue : gray, 11) +
+    nd(658, 68, 150, 46, '改用窗口中值', `输出 ${r.m}`, bFail || aLimit, blue, pale) +
     // A -> No -> grow or limit
-    path([[275, 88], [275, 134], [344, 134]], !aPass ? amber : gray, !aPass ? 2 : 1.2) +
-    arrow(344, 134, 360, 134, !aPass ? amber : gray, !aPass ? 2 : 1.2) +
-    pillTxt(292, 110, '否', !aPass ? amber : gray, 11.5) +
-    nd(360, 108, 224, 50, aLimit ? `已达上限 ${maxW}×${maxW}` : `扩大窗口至 ${r.w + 2}×${r.w + 2}`, aLimit ? '强制输出当前中值' : '返回重新排序检查 A 层', !aPass, aLimit ? red : amber, aLimit ? rose : lemon) +
+    path([[266, 107], [266, 148], [344, 148]], !aPass ? amber : gray, !aPass ? 2 : 1.2) +
+    arrow(340, 148, 356, 148, !aPass ? amber : gray, !aPass ? 2 : 1.2, 5) +
+    pillTxt(282, 128, '否', !aPass ? amber : gray, 11.5) +
+    nd(358, 123, 224, 48, aLimit ? `已达上限 ${maxW}×${maxW}` : `扩大窗口至 ${r.w + 2}×${r.w + 2}`, aLimit ? '强制输出当前中值' : '返回重新排序检查 A 层', !aPass, aLimit ? red : amber, aLimit ? rose : lemon) +
     // Loop back arrow
-    path([[360, 146], [79, 146], [79, 86]], aGrow ? amber : '#cbd5e1', aGrow ? 1.8 : 1.1, 'none', aGrow ? '' : '4 3') +
-    arrow(79, 92, 79, 80, aGrow ? amber : '#cbd5e1', aGrow ? 1.8 : 1.1) +
+    path([[358, 160], [77, 160], [77, 94]], aGrow ? amber : '#cbd5e1', aGrow ? 1.8 : 1.1, 'none', aGrow ? '' : '4 3') +
+    arrow(77, 98, 77, 90, aGrow ? amber : '#cbd5e1', aGrow ? 1.8 : 1.1, 5) +
     // Limit arrow to output med
-    path([[584, 133], [734, 133], [734, 120]], aLimit ? red : '#cbd5e1', aLimit ? 1.8 : 1.1, 'none', aLimit ? '' : '4 3') +
-    arrow(734, 124, 734, 114, aLimit ? red : '#cbd5e1', aLimit ? 1.8 : 1.1);
-  return svg(820, 168, s, '自适应中值滤波 A/B 层动态决策流程图');
+    path([[582, 147], [733, 147], [733, 119]], aLimit ? red : '#cbd5e1', aLimit ? 1.8 : 1.1, 'none', aLimit ? '' : '4 3') +
+    arrow(733, 123, 733, 114, aLimit ? red : '#cbd5e1', aLimit ? 1.8 : 1.1, 5);
+  return svg(820, 182, s, '自适应中值滤波 A/B 层动态决策流程图');
 }
 
 lesson('8-2', '自适应中值滤波（动态扩窗）', {
@@ -695,17 +831,29 @@ lesson('8-2', '自适应中值滤波（动态扩窗）', {
     { key: 'w', name: '最大窗口 S_max', meaning: '允许动态扩展的最大窗口边长上限', effect: '高密度噪声下增大 S_max 可清净噪点，同时靠 B 层避免像固定大窗那样糊掉细线', watch: '下排左右两张结果图的电路走线清晰度对比' },
   ],
   draw: (s) => {
-    let { noisy, out, fixed, map } = adaptiveImages(getImage('电路板'), s.p, +s.w),
+    let orig = getImage('电路板'),
+      { noisy, out, fixed, map } = adaptiveImages(orig, s.p, +s.w),
       t = adapt(noisy, s.x, s.y, +s.w),
       r = t[min(s.j, t.length - 1)],
-      done = s.j >= t.length;
-    s._ad = { t, r, done, orig: getImage('电路板'), out, fixed };
+      done = s.j >= t.length,
+      mOut = mse(orig, out),
+      mFixed = mse(orig, fixed);
+    rt(s).ad = { r, done, mOut, mFixed };
     let traces = t.slice(0, s.j + 1).map((x) => x.w + '×' + x.w).join(' → ');
+    const zoomTrace = (imgArr) => {
+      let crop = raster((i, j) => clamp(imgArr[(46 + i) * N + (18 + j)]), 32);
+      return (
+        box(20 + (18 * 220) / N, 3 + (46 * 220) / N, (32 * 220) / N, (32 * 220) / N, 'none', '#f59e0b', 1.4) +
+        box(156, 7, 80, 80, white, '#f59e0b', 1.8) +
+        bitmap(crop, 158, 9, 76, 76, 32, true) +
+        pillTxt(196, 95, '3× 细线放大', amber, 10)
+      );
+    };
     return (
       row(
         photo(`含噪输入（${s.p}% 椒盐，点击选点）`, noisy, markPixel(s, r.w), true),
         panel(
-          `当前窗口 ${r.w}×${r.w}（蓝为中心，红为 0/255）`,
+          `当前 ${r.w}×${r.w} 窗（蓝中心/红噪点）`,
           matrix(windowAt(noisy, s.x, s.y, r.w), r.w, 20, 3, 220 / r.w, (i) =>
             i === (r.w * r.w) >> 1 ? true : windowAt(noisy, s.x, s.y, r.w)[i] === 0 || windowAt(noisy, s.x, s.y, r.w)[i] === 255 ? rose : false,
           ),
@@ -720,23 +868,27 @@ lesson('8-2', '自适应中值滤波（动态扩窗）', {
         `输出：<b>${r.v} → ${r.out}</b>`,
       ) +
       row(
-        photo(`固定 ${s.w}×${s.w} 普通中值（MSE=${fix(mse(getImage('电路板'), fixed), 1)}）`, fixed),
-        photo(`自适应中值输出（MSE=${fix(mse(getImage('电路板'), out), 1)}）`, out),
+        photo(`固定 ${s.w}×${s.w} 普通中值（MSE=${fix(mFixed, 1)}）`, fixed, zoomTrace(fixed)),
+        photo(`自适应中值输出（MSE=${fix(mOut, 1)}）`, out, zoomTrace(out)),
       )
     );
   },
   narrate: (s) => {
-    let { t, r, done, orig, out, fixed } = s._ad;
+    let { r, done, mOut, mFixed } = rt(s).ad;
     let stepDesc = !r.ok
       ? r.w < +s.w
-        ? `<span class="warn">A 层未通过</span>（中值 ${r.m} 等于极值 ${r.lo} 或 ${r.hi}，仍是噪点！）→ 按顶部橙色分支动态扩大窗口至 ${r.w + 2}×${r.w + 2}（点击「下一步」查看）。`
-        : `<span class="warn">A 层未通过且已达上限 ${s.w}×${s.w}</span> → 无法继续扩窗，强制输出当前中值 <b>${r.m}</b>。`
+        ? `<span class="warn">A 层未通过</span>（中值 ${r.m} 等于极值 ${r.lo} 或 ${r.hi}，仍可能为脉冲）→ 沿橙色分支扩大窗口至 ${r.w + 2}×${r.w + 2}（点击「下一步」查看）。`
+        : `<span class="warn">A 层未通过且已达上限 ${s.w}×${s.w}</span> → 无法继续扩窗，输出当前中值 <b>${r.m}</b>。`
       : done
         ? r.keep
-          ? `<span class="ok">A 层通过 → 进入 B 层也通过！</span> 原中心 z_xy = <b>${r.v}</b> 严格介于 ${r.lo} 与 ${r.hi} 之间，判定为未受损的正常像素 → <b>原样保留 ${r.v}</b>，不破坏电路板细节！`
-          : `<span class="ok">A 层通过 → B 层拦截到噪点！</span> 原中心 z_xy = <b>${r.v}</b> 落到极值端，判定为脉冲噪点 → 用安全中值 <b>${r.m}</b> 精准替换！`
+          ? `<span class="ok">A 层通过，B 层也通过：</span> 原中心 z_xy = <b>${r.v}</b> 严格介于 ${r.lo} 与 ${r.hi} 之间，判定为正常像素，<b>原样保留 ${r.v}</b> 以保护细线细节。`
+          : `<span class="ok">A 层通过，B 层拦截噪点：</span> 原中心 z_xy = <b>${r.v}</b> 位于极值端，判定为脉冲噪点，用安全中值 <b>${r.m}</b> 替换。`
         : `在 ${r.w}×${r.w} 窗口下 <b>A 层通过</b>（${r.lo} < ${r.m} < ${r.hi}，中值安全），点击「下一步」进入 B 层检验原中心 z_xy = ${r.v}。`;
-    return `${stepDesc}<br>全图对照：在 ${s.p}% 高密椒盐下，自适应中值 MSE 仅 <b>${fix(mse(orig, out), 1)}</b>，远优于固定 ${s.w}×${s.w} 中值的 ${fix(mse(orig, fixed), 1)}，因为它在干净处只用小窗并原样保留正常像素！`;
+    let cmpDesc =
+      mOut < mFixed - 1
+        ? `自适应中值 MSE 为 <b>${fix(mOut, 1)}</b>，明显低于固定 ${s.w}×${s.w} 中值的 ${fix(mFixed, 1)}，且黄框放大区中的电路细线更清晰。`
+        : `自适应中值 MSE 为 <b>${fix(mOut, 1)}</b>，固定 ${s.w}×${s.w} 中值 MSE 为 ${fix(mFixed, 1)}（增大最大窗口 S_max 至 7×7 可观察高密噪点下的明显差距）。`;
+    return `${stepDesc}<br>全图对照（${s.p}% 椒盐）：${cmpDesc}`;
   },
   formula: tex`\mathrm{A}:\ z_{\min}<z_{\rm med}<z_{\max},\qquad \mathrm{B}:\ z_{\min}<z_{xy}<z_{\max}`,
   symbols: 'z_min、z_med、z_max 为当前窗口内最小、中值、最大灰度；z_xy 为当前中心像素原灰度。',
@@ -828,10 +980,10 @@ lesson('8-3', '噪声概率密度（PDF）与阿尔法均值滤波', {
       mAvg = mse(a, avg),
       mMd = mse(a, md),
       mOut = mse(a, out);
-    s._al = { d, cut, demoKept, demoMean, mN, mAvg, mMd, mOut };
+    rt(s).al = { d, cut, demoKept, demoMean, mN, mAvg, mMd, mOut };
 
     let trimStrip = panel(
-      `原理示意：排序 9 格首尾各切 ${cut} 格（保留 ${9 - d} 格求平均）`,
+      `排序 9 格首尾各切 ${cut} 格（留 ${9 - d} 格）`,
       repeat(9, (i) => {
         let x = 8 + i * 31.5,
           drop = i < cut || i >= 9 - cut;
@@ -875,9 +1027,9 @@ lesson('8-3', '噪声概率密度（PDF）与阿尔法均值滤波', {
     );
   },
   narrate: (s) => {
-    let { d, cut, demoMean, mAvg, mMd, mOut } = s._al;
-    let bestTag = mOut <= min(mAvg, mMd) + 0.5 ? '<span class="ok">在三种方法里 MSE 表现最优！</span>' : '';
-    return `当前切除总数 <b>d = ${d}</b>（首尾各删 ${cut} 格，保留中间 ${9 - d} 格求平均，示例邻域输出 <b>${fix(demoMean)}</b>）。在「${s.mode}」下，阿尔法均值 MSE = <b>${fix(mOut, 1)}</b>（对比均值 ${fix(mAvg, 1)}、中值 ${fix(mMd, 1)}）。${bestTag}${d === 0 ? ' d = 0 时未剔除极端值，恰好等价算术均值。' : d === 8 ? ' d = 8 时仅剩最中间 1 格，恰好等价中值滤波。' : ' 切除两端椒盐尖峰后再对中间像素平均，成功兼顾去脉冲与压高斯！'}`;
+    let { d, cut, demoMean, mAvg, mMd, mOut } = rt(s).al;
+    let bestTag = mOut <= min(mAvg, mMd) + 0.5 ? '<span class="ok">当前参数在三种方法中 MSE 最低。</span>' : '';
+    return `当前切除总数 <b>d = ${d}</b>（首尾各删 ${cut} 格，保留中间 ${9 - d} 格求平均，示例邻域输出 <b>${fix(demoMean)}</b>）。在「${s.mode}」下，阿尔法均值 MSE = <b>${fix(mOut, 1)}</b>（对比算术均值 ${fix(mAvg, 1)}、中值 ${fix(mMd, 1)}）。${bestTag}${d === 0 ? ' d = 0 时未剔除极端值，退化为算术均值滤波。' : d === 8 ? ' d = 8 时仅保留最中间 1 格，退化为中值滤波。' : ' 切除首尾极端值后再对中间像素平均，可兼顾抑制脉冲与平滑随机噪声。'}`;
   },
   formula: tex`\hat f(x,y)=\frac{1}{mn-d}\sum_{(s,t)\in S_{\rm trim}} g(s,t),\qquad d\in\{0,2,4,\dots,mn-1\}`,
   symbols: 'S_trim 为窗口 mn 个像素排序后首尾各删去 d/2 个极端值所剩余的 mn − d 个像素。',

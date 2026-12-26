@@ -47,6 +47,16 @@ function matching(a, b, group) {
   map.forEach((m, k) => (out[m] += a[k] / sum(a)));
   return { map, out, err: sum(out.map((v, i) => abs(v - b[i] / sum(b)))), s, v, bounds, non };
 }
+const _runtime = new WeakMap();
+function rt(s) {
+  let o = _runtime.get(s);
+  if (!o) {
+    o = {};
+    _runtime.set(s, o);
+  }
+  return o;
+}
+
 function otsu(h) {
   let w = 0,
     m = 0,
@@ -58,10 +68,22 @@ function otsu(h) {
     m += v * i;
     return w && w < n ? (m - w * avg) ** 2 / (w * (n - w)) : 0;
   });
+  const maxVal = max(...between),
+    bestMin = between.findIndex((v) => v >= maxVal - 1e-9);
+  let bestMax = bestMin;
+  for (let i = between.length - 1; i >= bestMin; i--) {
+    if (between[i] >= maxVal - 1e-9) {
+      bestMax = i;
+      break;
+    }
+  }
   return {
     between,
     within: between.map((v) => max(0, total - v)),
-    best: between.indexOf(max(...between)),
+    best: bestMin,
+    bestMin,
+    bestMax,
+    maxVal,
     total,
   };
 }

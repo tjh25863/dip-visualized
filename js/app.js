@@ -54,14 +54,38 @@ async function copy(t) {
     $('textarea', body).select();
   }
 }
-function share(l) {
-  let u =
+function sharePayload(l) {
+  const base = l.init(),
+    clean = {};
+  for (let k of Object.keys(base)) {
+    if (k.startsWith('_')) continue;
+    const v = l.state[k],
+      b = base[k];
+    if (typeof b === 'number' && Number.isFinite(v)) clean[k] = v;
+    else if (typeof b === 'string' && typeof v === 'string') clean[k] = v;
+    else if (typeof b === 'boolean' && typeof v === 'boolean') clean[k] = v;
+    else if (
+      Array.isArray(b) &&
+      b.length <= 16 &&
+      Array.isArray(v) &&
+      v.length === b.length &&
+      v.every((x) => Number.isFinite(x))
+    )
+      clean[k] = v;
+  }
+  return [clean, source === '本地图片' ? '' : source];
+}
+function shareUrl(l) {
+  return (
     location.href.split('#')[0] +
     '#' +
     (l.ch ? l.id : 'start') +
     '?' +
-    encodeURIComponent(JSON.stringify([l.state, source === '本地图片' ? '' : source]));
-  copy(u);
+    encodeURIComponent(JSON.stringify(sharePayload(l)))
+  );
+}
+function share(l) {
+  copy(shareUrl(l));
   if (source === '本地图片') toast('已复制参数，私人图片不会写入链接');
 }
 function jump() {
@@ -292,9 +316,9 @@ function openFormulas() {
     ['分辨率结论', '保持 M×N 不变减 L → 假轮廓；保持 L 不变减 M×N → 棋盘状效果；细节越多只需较少灰度级。'],
     ['坐标系与邻接', 'x 向下为行、y 向右为列；位置相邻 + 灰度满足相似性准则 V 才叫邻接；D₈ ≤ Dₑ ≤ D₄。'],
     ['空域与频域对应', '频域低通 ↔ 空域平滑，频域高通 ↔ 空域锐化；频域越窄 ↔ 空域越宽（图像越模糊）。'],
-    ['三大低通截止点', 'D = D₀ 时：BLPF = 0.5（与阶数 n 无关），GLPF ≈ 0.607；GLPF 完全无振铃，ILPF 振铃明显。'],
+    ['三大低通截止点', 'D = D₀ 时：BLPF = 0.5（与阶数 n 无关），GLPF ≈ 0.607；连续高斯低通无振铃，理想低通振铃明显。'],
     ['增强 vs 复原', '目的均为改善图像质量；增强是主观过程不考虑退化模型，复原是客观过程按退化模型求原始图像最优估值。'],
-    ['CNN 权重铁律', '单核尺寸 K×K×C_in，共 C_out 个核，参数量 K² · C_in · C_out（不计偏置）；池化无参数量；保持尺寸 P = (K−1)/2。'],
+    ['CNN 权重规律', '单核尺寸 K×K×C_in，共 C_out 个核，参数量 K² · C_in · C_out（不计偏置）；池化无参数量；保持尺寸 P = (K−1)/2。'],
   ];
   const items = lessons
     .filter((l) => l.ch && !l.collapsed && l.formula)
@@ -402,6 +426,8 @@ async function init() {
     }
   };
   $('#shade').onclick = () => document.body.classList.remove('opened');
+  const fshade = $('#focus-shade');
+  if (fshade) fshade.onclick = closeFocus;
   $('#close').onclick = () => dialog.close();
   document.addEventListener('click', (e) => {
     const termBtn = e.target.closest('[data-term]');
@@ -438,6 +464,7 @@ async function init() {
   };
   window.onkeydown = (e) => {
     if (e.key === 'Escape') {
+      closeFocus();
       closePopover();
       $('#shade').click();
     }
@@ -448,8 +475,10 @@ async function init() {
   };
   const mq = matchMedia('(max-width:680px)');
   mq.addEventListener('change', () => {
+    const rmap = $('#roadmap-svg');
+    if (rmap) rmap.innerHTML = knowledgeMapSvg();
     for (let l of lessons) if (l.formula) $('#' + l.id + ' .math').innerHTML = mathMarkup(l);
-    for (let l of lessons) if (l.ch === 9 || l.rawId === '4-1') render(l);
+    for (let l of lessons) if (l.overview || l.ch === 9 || l.rawId === '4-1') render(l);
     fitEquations();
   });
   window.addEventListener('resize', fitEquations);

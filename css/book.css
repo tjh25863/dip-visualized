@@ -1721,8 +1721,283 @@ body.core-mode article:not([data-stars='3']):hover {
   .ovsvg svg {
     max-height: 160px;
   }
+  #fs8-2 .ovsvg svg {
+    max-height: 440px;
+  }
+}
+
+/* =========================================================================
+   v2.1: Focus Lab Mode, Knowledge Structure Map, Mobile Vertical Overview & Sticky Tables
+   ========================================================================= */
+.roadmapbox {
+  margin: 22px 0 8px;
+  padding: 14px 16px 12px;
+  background: #ffffff;
+  border: 1px solid #d5dfec;
+  border-radius: 4px;
+}
+#roadmap-svg svg {
+  width: 100%;
+  display: block;
+}
+.kmap-node rect {
+  transition: stroke 0.15s, fill 0.15s;
+}
+.kmap-node:hover rect {
+  stroke: var(--blue);
+  fill: #eef4ff;
+}
+.playstat {
+  font-size: 12.5px;
+  color: var(--blue);
+  font-weight: 500;
+  margin-left: 4px;
+}
+.focusbar {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  background: #f8fafd;
+  border-bottom: 1px solid var(--rule);
+}
+.fb-title {
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.fb-title b {
+  color: var(--blue);
+  font-family: var(--mono), var(--sans);
+}
+.focusbtn {
+  padding: 5px 10px !important;
+  font-size: 12.5px !important;
+  color: var(--blue);
+  border-color: #c2d4fb;
+  background: #f5f8ff;
+}
+.focusbtn:hover {
+  background: #e8efff;
+  border-color: var(--blue);
+}
+#focus-shade {
+  display: none;
+}
+body.focus-open {
+  overflow: hidden;
+}
+body.focus-open #focus-shade {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  background: rgba(15, 23, 42, 0.56);
+}
+figure.focused {
+  position: fixed;
+  inset: 14px;
+  z-index: 20;
+  margin: 0 !important;
+  background: #ffffff;
+  border: 1px solid #b9c7da;
+  border-radius: 6px;
+  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+figure.focused .focusbar {
+  display: flex;
+  flex-shrink: 0;
+}
+figure.focused .overview {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 8px 16px 6px;
+  flex-shrink: 0;
+}
+figure.focused .ovsvg svg {
+  max-height: 112px;
+}
+figure.focused .watchguide {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid #dce6f7;
+  border-radius: 0;
+  padding: 6px 16px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+figure.focused .frame {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  overflow: hidden;
+}
+figure.focused .lab-main {
+  overflow-y: auto;
+  min-height: 0;
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+}
+figure.focused .lab-side {
+  overflow-y: auto;
+  min-height: 0;
+  background: #fafcff;
+}
+figure.focused .lab-side > :first-child {
+  border-top: 0;
+}
+figure.focused .focusbtn {
+  display: none;
+}
+figure.focused .capt {
+  display: none;
+}
+
+/* Mobile vertical interactive overview stepper (prevents 5px unreadable SVG text) */
+.ovmobile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ovm-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 8px 11px;
+  text-align: left;
+  border: 1px solid #cbd5e4;
+  border-radius: 4px;
+  background: #ffffff;
+  white-space: normal;
+}
+.ovm-item.static {
+  cursor: default;
+}
+.ovm-item.active {
+  background: var(--tint);
+  border-color: var(--blue);
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+.ovm-item.warn {
+  background: #fff5f5;
+  border-color: #f3b5b5;
+}
+.ovm-item.ok {
+  background: #eefaf2;
+  border-color: #a6dbb8;
+}
+.ovm-tag {
+  flex-shrink: 0;
+  font: 600 11px/1 var(--mono), var(--sans);
+  padding: 4px 6px;
+  border-radius: 3px;
+  background: #f1f5f9;
+  color: #475569;
+  min-width: 52px;
+  text-align: center;
+}
+.ovm-item.active .ovm-tag {
+  background: var(--blue);
+  color: #ffffff;
+}
+.ovm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.ovm-body b {
+  font-size: 13.5px;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.ovm-item.active .ovm-body b {
+  color: var(--blue);
+}
+.ovm-body small {
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.4;
+}
+.ovm-arrow {
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* Sticky first column for horizontal-scroll tables on narrow screens */
+.scrolltable {
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 960px) {
+  figure.focused {
+    inset: 0;
+    border-radius: 0;
+    border: 0;
+  }
+  figure.focused .frame {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  figure.focused .lab-main,
+  figure.focused .lab-side {
+    overflow: visible;
+    border-right: 0;
+  }
+  figure.focused .overview {
+    max-height: 30dvh;
+    overflow-y: auto;
+  }
+  figure.focused .watchguide {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .calctab th:first-child,
+  .calctab td:first-child,
+  .paramtab th:first-child,
+  .paramtab td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #ffffff;
+    box-shadow: 2px 0 4px rgba(15, 23, 42, 0.06);
+  }
+  .calctab th:first-child,
+  .paramtab th:first-child {
+    background: #f5f8fc;
+  }
+  .calctab tr.lit td:first-child,
+  .paramtab tr.lit td:first-child {
+    background: #edf3ff;
+  }
+  .presets button {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+  .focusbtn {
+    font-size: 11.5px !important;
+    padding: 4px 7px !important;
+  }
 }
 @media print {
+  .focusbar,
+  .focusbtn,
+  #focus-shade {
+    display: none !important;
+  }
   .chapter {
     margin: 0;
     padding: 0;

@@ -14,20 +14,20 @@ lesson('5-1', 'LBP 顺时针编码与 LTP 抗噪改进', {
   kind: 'compute',
   calcOpen: true,
   hint: '点击左侧 3×3 任意格子再调它的灰度，或点击播放逐位看顺时针 8 位编码',
-  why: '直接拿像素绝对灰度做人脸识别，只要灯光稍微变暗或变亮，所有像素值全变了，模型立刻认不出来。LBP（局部二值模式）抓住了一个绝妙的直觉：灯光变化时整块皮肤一起变亮变暗，但「邻点比中心更亮还是更暗」的大小顺序几乎不变！',
+  why: '直接拿像素绝对灰度做人脸识别，只要灯光稍微变暗或变亮，所有像素值全变了，模型很难稳定匹配。LBP（局部二值模式）利用了一个稳定的局部性质：整体光照单调变化时，邻点与中心像素之间的大小次序保持不变。',
   principle: [
     'LBP 只记录 3×3 邻域中 8 个邻点相对中心像素的大小关系，完整步骤如下：',
     {
       ol: [
         '<b>邻域阈值比较</b>：把中心像素灰度 g_c 当门槛，依次比较周围 8 个邻点——<b>大于或等于中心记 1，严格小于中心记 0</b>。',
         '<b>顺时针读 8 位二进制</b>：从左上角起点（最高位，权值 2⁷ = 128）开始顺时针绕一圈读完 8 位，按位权加权得到 0～255 之间的十进制 LBP 码。',
-        '<b>分块统计直方图串联</b>：把整幅图像划分为 n 个局部子块，每块统计 256 维编码直方图（8 位共 2⁸ = 256 种可能），按固定空间顺序串联得 <b>n × 256 维</b>特征向量（保留了空间位置，且维数与原图灰度级无关！）。',
-        '<b>两大改进</b>：① <b>旋转不变 LBP</b>：把 8 位码循环移位 8 次取最小值，物体旋转后编码不变；② <b>LTP（局部三值模式）</b>：在 [g_c − t, g_c + t] 死区内记为 0，拆成正模式（+1）和负模式（−1）两组二值码，维数 <b>2 × n × 256</b>，大幅抵抗平坦区微小噪声。',
+        '<b>分块统计直方图串联</b>：把整幅图像划分为 n 个局部子块，每块统计 256 维编码直方图（8 位共 2⁸ = 256 种可能），按固定空间顺序串联得 <b>n × 256 维</b>特征向量（保留空间位置，且维数与原图灰度级无关）。',
+        '<b>两种常见改进</b>：其一是<b>旋转不变 LBP</b>，将 8 位码循环移位 8 次取最小值，使编码对旋转保持不变；其二是<b>LTP（局部三值模式）</b>，在 [g_c − t, g_c + t] 死区内记为 0，拆成正模式（+1）和负模式（−1）两组二值码，维数 <b>2 × n × 256</b>，可有效抑制平坦区微小噪声。',
       ],
     },
   ],
   guide:
-    '<b>左图</b>是 3×3 原始像素（蓝框为当前编辑格，黄格为当前顺时针读到的位）；<b>中图</b>把 8 个邻点排成顺时针圆环，橙色「起点」即最高位 2⁷；<b>右图</b>逐位列出二进制转十进制的乘权累加（切到 LTP 时自动展示拆出的正/负模式）。',
+    '左图为 3×3 原始像素（蓝框为当前编辑格，黄格为当前顺时针读到的位）；中图将 8 个邻点排成顺时针圆环，橙色「起点」对应最高位 2⁷；右图逐位列出二进制转十进制的乘权累加（切到 LTP 时自动展示正、负模式拆分）。',
   presets: [
     { label: '课件默认算例（LBP = 211）', state: { a: baseLBP.slice(), mode: 'LBP', t: 2, rot: 0, num: 42, j: 7, i: 3, val: 4 } },
     { label: '左邻点 4→3（看相等取 1 规则）', state: { a: [5, 9, 1, 3, 4, 6, 7, 2, 3], mode: 'LBP', t: 2, rot: 0, num: 42, j: 7, i: 3, val: 3 } },
@@ -67,11 +67,11 @@ lesson('5-1', 'LBP 顺时针编码与 LTP 抗噪改进', {
     let k = ring[(s.j + s.rot) % 8],
       b = ring.indexOf(k);
     let pos = (i) => [125 + 72 * sin(((i - 1) * PI) / 4), 109 - 72 * cos(((i - 1) * PI) / 4)];
-    s._lbp = { top, bot, code: codes[0], botCode: toCode(bot), minCode: min(...codes), bits, kVal: a[k], cVal: a[4], lt };
+    rt(s).lbp = { top, bot, code: codes[0], botCode: toCode(bot), minCode: min(...codes), bits, kVal: a[k], cVal: a[4], lt };
     return (
       row(
         panel(
-          '① 3×3 像素（点击选格编辑）',
+          '3×3 像素（点击选格编辑）',
           matrix(a, 3, 38, 16, 56, (i) => (i === k ? lemon : i === s.i ? true : false)) +
             box(38 + (s.i % 3) * 56, 16 + floor(s.i / 3) * 56, 56, 56, 'none', blue, 2) +
             txt(125, 204, `中心灰度 = ${a[4]}（${lt ? `死区 [${a[4] - s.t}, ${a[4] + s.t}]→0` : '≥ 中心取 1'}）`, gray, 11.5) +
@@ -80,7 +80,7 @@ lesson('5-1', 'LBP 顺时针编码与 LTP 抗噪改进', {
           220,
         ),
         panel(
-          '② 顺时针读取（橙色为起点最高位）',
+          '顺时针读取（橙色为起点最高位）',
           repeat(8, (i) => {
             let [x, y] = pos(i),
               [u, v] = pos((i + 1) % 8),
@@ -99,7 +99,7 @@ lesson('5-1', 'LBP 顺时针编码与 LTP 抗噪改进', {
           220,
         ),
         panel(
-          lt ? '③ 拆分为正模式(+1)与负模式(−1)' : '③ 8 位二进制转十进制（位权展开）',
+          lt ? '拆分为正模式(+1)与负模式(−1)' : '8 位二进制转十进制（位权展开）',
           repeat(
             8,
             (i) =>
@@ -126,13 +126,13 @@ lesson('5-1', 'LBP 顺时针编码与 LTP 抗噪改进', {
     );
   },
   narrate: (s) => {
-    let { top, bot, code, botCode, minCode, kVal, cVal, lt } = s._lbp;
+    let { top, bot, code, botCode, minCode, kVal, cVal, lt } = rt(s).lbp;
     if (lt)
       return `在 <b>LTP 模式</b>下，容许死区为 [${cVal - s.t}, ${cVal + s.t}]：凡落在该区间内的邻点一律记为 <b>0</b>，不再因 1～2 级微小噪声在 0/1 间剧烈跳变 → 再把三值串拆成正模式 <b>${top.join('')} (${code})</b> 和负模式 <b>${bot.join('')} (${botCode})</b> 分别统计 256 维直方图，总维数翻倍为 ${s.num * 512}。`;
     return `当前第 ${s.j + 1} 位邻点灰度 <b>${kVal}</b> ${kVal >= cVal ? '≥' : '<'} 中心灰度 <b>${cVal}</b> → 记为 <b>${top[s.j]}</b>（权值 ${2 ** (7 - s.j)}）。8 位顺时针连成 <b>${top.join('')} = ${code}</b>。若把这 9 个像素同时加上任意常数（整体变亮），比较结果完全不变（<b>灰度不变性</b>）；把 8 种循环移位统一归为最小值 <b>${minCode}</b> 即可获得<b>旋转不变性</b>。`;
   },
   calcDetail: (s) => {
-    let { top, code, lt, bot, botCode } = s._lbp;
+    let { top, code, lt, bot, botCode } = rt(s).lbp;
     if (lt)
       return `<div class="calc">正模式（> ${s.a[4] + s.t} 取 1）：${top.join('')} = <b>${code}</b>　|　负模式（< ${s.a[4] - s.t} 取 1）：${bot.join('')} = <b>${botCode}</b></div>`;
     let terms = top.map((b, i) => `${b}×${2 ** (7 - i)}`).join(' + ');
@@ -152,9 +152,158 @@ lesson('5-1', 'LBP 顺时针编码与 LTP 抗噪改进', {
 });
 
 // =========================================================================
-// 5.2 HOG 梯度方向直方图（8大标杆核心：全景 SVG 联动 + 4 阶段同源演算 + 实图投票 + 修正三层角度）
+// 5.2 HOG 梯度方向直方图（全流程同源数据贯通 + 图形化动态全景图 + 9 步自动微步演示）
 // =========================================================================
-function hogCompassSvg(ang, d, n, mag) {
+function hogPipe(s) {
+  let gx = s.bottom - 20,
+    gy = s.right - 10,
+    ang = hogAngles(gx, gy),
+    d = +s.deg,
+    n = +s.bins,
+    w = d / n,
+    th = d === 180 ? ang.deg180 : ang.deg360,
+    bin = floor((th * n) / d) % n;
+
+  // Stage 1: 64 pixels of Cell 1 (Pixel #0 IS the Stage 0 pixel!)
+  let cellPixels = seq(64, (i) =>
+    i === 0 ? [th, ang.mag] : i === 1 ? [48 % d, 30] : [(37 * i + 20) % d, 5 + (i % 13)],
+  );
+  let cellCur = Array(n).fill(0),
+    cellFull = Array(n).fill(0),
+    curBin = -1,
+    curMag = 0,
+    curAng = 0;
+  cellPixels.forEach(([angle, v], idx) => {
+    let bIdx = floor(angle / w) % n;
+    if (v > 0) cellFull[bIdx] += v;
+    if (idx < s.count) {
+      curBin = bIdx;
+      curAng = angle;
+      curMag = v;
+      if (v > 0) cellCur[bIdx] += v;
+    }
+  });
+
+  // Stage 2: 2×2 Block combining Stage 1's actual Cell 1 + 3 deterministic neighbor Cells -> 4n-D vector
+  let makeOtherCell = (seed) => seq(n, (j) => 12 + ((seed * 17 + j * 29) % 41));
+  let cell2 = makeOtherCell(1),
+    cell3 = makeOtherCell(2),
+    cell4 = makeOtherCell(3);
+  let rawBlock = [...cellFull, ...cell2, ...cell3, ...cell4],
+    g = s.gain,
+    scaledBlock = rawBlock.map((v) => v * g),
+    normRaw = sqrt(dot(rawBlock, rawBlock) + 1e-8),
+    normScaled = sqrt(dot(scaledBlock, scaledBlock) + 1e-8),
+    unitBlock = scaledBlock.map((v) => v / normScaled);
+
+  // Stage 3: dynamic window dimensions
+  let hWin = parseInt(s.win),
+    wWin = hWin / 2,
+    stride = +s.stride,
+    rows = outSize(hWin, 16, 0, stride),
+    cols = outSize(wWin, 16, 0, stride),
+    blocks = rows * cols,
+    u = 4 * n,
+    totalDim = blocks * u;
+
+  return {
+    gx,
+    gy,
+    ang,
+    d,
+    n,
+    w,
+    th,
+    bin,
+    cellPixels,
+    cellCur,
+    cellFull,
+    curBin,
+    curMag,
+    curAng,
+    rawBlock,
+    scaledBlock,
+    normRaw,
+    normScaled,
+    unitBlock,
+    hWin,
+    wWin,
+    stride,
+    rows,
+    cols,
+    blocks,
+    u,
+    totalDim,
+  };
+}
+
+function hogOverviewSvg(s) {
+  let p = hogPipe(s);
+  const nodes = [
+    { id: '0', tag: '阶段 1', title: '像素梯度', sub: 'Gₓ, Gᵧ → m, θ' },
+    { id: '1', tag: '阶段 2', title: 'Cell 投票', sub: `8×8 → ${p.n} 维直方图` },
+    { id: '2', tag: '阶段 3', title: 'Block 归一化', sub: `2×2 → ${p.u} 维 L2` },
+    { id: '3', tag: '阶段 4', title: '拼接全向量', sub: `${p.blocks}×${p.u} = ${p.totalDim} 维` },
+    { id: 'real', tag: '实图验证', title: '人像实图', sub: '拖动 Block 观察' },
+  ];
+  if (isNarrowScreen()) return mobileStepperHtml(nodes, s.stage);
+
+  const card = (id, x, w, title, sub, graphic) => {
+    let on = String(s.stage) === id;
+    return `<g class="flownode${on ? ' active' : ''}" data-stage="${id}" role="button" tabindex="0" style="cursor:pointer">${box(x, 8, w, 96, on ? pale : white, on ? blue : '#b9c6d8', on ? 2 : 1.25, 4)}${graphic}${txt(x + w / 2, 76, title, on ? blue : ink, 12.5, 'middle', sans, 'font-weight="600"')}${txt(x + w / 2, 93, sub, on ? blue : gray, 10.5, 'middle', mono)}</g>`;
+  };
+
+  // Graphic 0: 3x3 pixel patch + red gradient arrow
+  const g0 = (x) =>
+    gridAt(x + 26, 18, 3, 3, 13) +
+    box(x + 39, 31, 13, 13, lemon, blue, 1) +
+    arrow(x + 86, 26, x + 114, 46, red, 2, 5) +
+    txt(x + 102, 22, 'm, θ', red, 10, 'middle', mono);
+  // Graphic 1: 8x8 cell micro-grid + mini 5-bar histogram
+  const g1 = (x) =>
+    gridAt(x + 18, 20, 4, 4, 9) +
+    arrow(x + 58, 38, x + 72, 38, gray, 1.2, 4) +
+    [10, 18, 34, 15, 22].map((h, i) => box(x + 78 + i * 10, 56 - h, 7, h, i === 2 ? red : blue)).join('') +
+    line(x + 76, 56, x + 128, 56, gray, 1);
+  // Graphic 2: 2x2 Block (Cell 1 highlighted) -> L2 norm symbol
+  const g2 = (x) =>
+    box(x + 22, 18, 19, 19, pale, blue, 1.4) +
+    box(x + 41, 18, 19, 19, '#f1f5f9', gray, 1) +
+    box(x + 22, 37, 19, 19, '#f1f5f9', gray, 1) +
+    box(x + 41, 37, 19, 19, '#f1f5f9', gray, 1) +
+    arrow(x + 64, 37, x + 80, 37, gray, 1.2, 4) +
+    txt(x + 109, 31, 'v / ‖v‖₂', green, 11.5, 'middle', mono, 'font-weight="700"') +
+    txt(x + 109, 48, `${p.u} 维`, gray, 10, 'middle', mono);
+  // Graphic 3: sliding window grid + long feature bar
+  const g3 = (x) =>
+    gridAt(x + 22, 16, 4, 5, 8) +
+    box(x + 22, 16, 16, 16, 'none', blue, 1.6) +
+    arrow(x + 58, 36, x + 72, 36, gray, 1.2, 4) +
+    box(x + 76, 28, 58, 16, white, blue, 1.2) +
+    box(x + 76, 28, 16, 16, pale, blue, 1) +
+    box(x + 81, 28, 4, 16, red) +
+    txt(x + 105, 53, `${p.totalDim} 维`, blue, 10, 'middle', mono);
+  // Graphic real: mini person silhouette + blue sliding Block
+  const gReal = (x) =>
+    box(x + 42, 15, 56, 44, '#f1f5f9', '#cbd5e1', 1, 2) +
+    dotAt(x + 70, 27, 7, '#64748b') +
+    box(x + 60, 36, 20, 18, '#64748b', 'none', 0, 4) +
+    box(x + 58, 22, 16, 16, 'none', blue, 1.8);
+
+  let body =
+    card('0', 8, 142, '像素梯度', 'Gₓ, Gᵧ → m, θ', g0(8)) +
+    arrow(150, 56, 168, 56, gray, 1.3, 5) +
+    card('1', 170, 146, 'Cell 投票', `8×8 → ${p.n} 维`, g1(170)) +
+    arrow(316, 56, 334, 56, gray, 1.3, 5) +
+    card('2', 336, 148, 'Block 归一化', `2×2 → ${p.u} 维 L2`, g2(336)) +
+    arrow(484, 56, 502, 56, gray, 1.3, 5) +
+    card('3', 504, 154, '拼接全向量', `${p.blocks}×${p.u}=${p.totalDim} 维`, g3(504)) +
+    arrow(658, 56, 676, 56, gray, 1.3, 5) +
+    card('real', 678, 134, '实图验证', '拖 Block 观察', gReal(678));
+  return svg(820, 112, body, 'HOG 图形化嵌套全景流程');
+}
+
+function hogCompassSvg(ang, d, n, mag, dim = false) {
   const th = d === 180 ? ang.deg180 : ang.deg360,
     k = floor((th * n) / d),
     cy = 96,
@@ -162,7 +311,8 @@ function hogCompassSvg(ang, d, n, mag) {
     point = (a, r = R) => [150 + r * sin((a * PI) / 180), cy + r * cos((a * PI) / 180)];
   return panel(
     `梯度方向罗盘（${d === 180 ? '0°~180° 无符号' : '0°~360° 有符号'}）`,
-    dotAt(150, cy, R, '#fafbfd', grid) +
+    `<g${dim ? ' opacity="0.28"' : ''}>` +
+      dotAt(150, cy, R, '#fafbfd', grid) +
       (mag ? path([[150, cy], ...seq(31, (i) => point(((k + i / 30) * d) / n)), [150, cy]], blue, 1.2, pale) : '') +
       repeat(n + 1, (i) => line(150, cy, ...point((i * d) / n), gray, 0.9)) +
       (mag && d === 180 ? line(150, cy, ...point(th + 180, R - 6), red, 1.2, '4 3') : '') +
@@ -171,10 +321,41 @@ function hogCompassSvg(ang, d, n, mag) {
       txt(150, cy + R + 13, '0° (x↓)', gray, 11.5) +
       txt(150 + R + 24, cy, '90° (y→)', gray, 11.5) +
       txt(150, cy - R - 12, '180°', gray, 11.5) +
-      txt(150 - R - 20, cy, d === 360 ? '270°' : '折回', gray, 11),
+      txt(150 - R - 20, cy, d === 360 ? '270°' : '折回', gray, 11) +
+      `</g>`,
     300,
     190,
   );
+}
+
+const hogDemoSteps = [
+  '',
+  '第 1/9 步：高亮中心像素（灰度 20）',
+  '第 2/9 步：上下相邻像素求差得纵向梯度 Gₓ',
+  '第 3/9 步：左右相邻像素求差得横向梯度 Gᵧ',
+  '第 4/9 步：合成红色梯度箭头与幅值 m',
+  '第 5/9 步：方向罗盘定位目标扇区（三层角度）',
+  '第 6/9 步：Cell 1 第 1 票落入目标桶（+m）',
+  '第 7/9 步：Cell 1 第 2 票（48°, m=30）继续累加',
+  '第 8/9 步：将 Cell 1 并入 2×2 Block 做 L2 归一化',
+  '第 9/9 步：拼接全部重叠 Block 形成最终特征向量',
+];
+
+function applyHogDemo(s, step) {
+  s.demo = step;
+  if (step >= 1 && step <= 5) s.stage = '0';
+  else if (step === 6) {
+    s.stage = '1';
+    s.count = 1;
+  } else if (step === 7) {
+    s.stage = '1';
+    s.count = 2;
+  } else if (step === 8) {
+    s.stage = '2';
+  } else if (step === 9) {
+    s.stage = '3';
+    s.progress = 100;
+  }
 }
 
 lesson('5-2', 'HOG 梯度方向直方图', {
@@ -183,43 +364,39 @@ lesson('5-2', 'HOG 梯度方向直方图', {
   hideDisabled: true,
   shared: true,
   calcOpen: true,
-  hint: '点击顶部全景图任意环节切换视图；前 4 个环节共用同一份同源像素算例',
-  why: '行人穿着不同颜色的衣服、站在不同光照下，但人体「头—肩—躯干—双腿」的边缘轮廓走向高度稳定。HOG（梯度方向直方图）把图像拆成层层嵌套的小块，用边缘的「方向分布」而非颜色去刻画物体形状，成为经典行人检测的核心算子。',
+  hint: '点击顶部全景图任意环节，或按下方「播放 / 下一步」按 9 个教学微步贯通同一份数据',
+  why: '行人穿着不同颜色的衣服、处于不同光照下，但人体轮廓边缘的方向分布相对稳定。HOG（梯度方向直方图）按嵌套网格统计局部梯度方向分布，用轮廓方向特征代替像素颜色描述物体形状，是经典行人检测的核心算子。',
   principle: [
-    'HOG 按<b>「检测窗口 Win → 块 Block → 单元格 Cell → 像素」</b>四级结构逐层组装特征向量（以经典 128 × 64 行人窗口为例）：',
+    'HOG 按<b>「检测窗口 Win → 块 Block → 单元格 Cell → 像素」</b>四级结构逐层组装特征向量（以 128 × 64 标准窗口为例）：',
     {
       ol: [
-        '<b>① 计算每个像素的梯度（幅值 m 与方向 θ）</b>：用一阶中心差分算出 Gₓ（下减上）与 Gᵧ（右减左），得幅值 m = √(Gₓ² + Gᵧ²) 与方向角；无符号模式把 0°～360° 折叠到 0°～180°（相差 180° 的正反明暗边缘归为同一方向）。',
-        '<b>② 在 8×8 像素 Cell 内按幅值加权投票</b>：把方向均分为 9 个区间（每区间 20°）。<b>方向决定投给哪个桶，幅值决定投多少票</b>（强边缘一票顶 50，平坦区幅值 0 不投票），汇总成 9 维直方图。',
-        '<b>③ 2×2 个 Cell 组成 Block 并做 L2 归一化</b>：把 4 个 Cell 拼成 36 维向量，除以自身 L2 范数，抵消局部光照和对比度成倍缩放带来的幅值漂移；相邻 Block 步长 8 像素（重叠一半 Cell），让边界纹理在多组邻居下共同归一化。',
-        '<b>④ 滑动拼接成最终 3780 维特征向量</b>：128×64 窗口内纵向可放 (128−16)/8 + 1 = <b>15</b> 块，横向可放 (64−16)/8 + 1 = <b>7</b> 块，共 15 × 7 = <b>105</b> 块，串联得 105 × 4 × 9 = <b>3780 维</b>特征送入分类器（如 SVM）。',
+        '<b>计算像素梯度（幅值 m 与方向 θ）</b>：用一阶中心差分算出 Gₓ（下减上）与 Gᵧ（右减左），得幅值 m = √(Gₓ² + Gᵧ²) 与方向角；无符号模式把 0°～360° 折叠到 0°～180°，将相差 180° 的正反明暗边界归为同一方向。',
+        '<b>在 8×8 像素 Cell 内按幅值加权投票</b>：将方向均分为 9 个区间（每区间 20°）。<b>方向决定投给哪个桶，幅值决定投多少票</b>（强边缘权重高，平坦区幅值为 0 不投票），汇总成 9 维直方图。',
+        '<b>2×2 个 Cell 组成 Block 并做 L2 归一化</b>：把 4 个 Cell 的直方图拼成 36 维向量，除以自身 L2 范数，减弱局部光照与对比度成倍变化带来的幅值漂移；相邻 Block 步长 8 像素（重叠一半 Cell）。',
+        '<b>滑动拼接成最终 3780 维特征向量</b>：128×64 窗口内纵向可放 (128−16)/8 + 1 = <b>15</b> 块，横向可放 (64−16)/8 + 1 = <b>7</b> 块，共 15 × 7 = <b>105</b> 块，串联得 105 × 4 × 9 = <b>3780 维</b>特征送入分类器。',
       ],
     },
   ],
-  overview: (s) =>
-    pipelineSvg(
-      [
-        { id: '0', tag: '阶段 1', title: '像素梯度', sub: '算 Gₓ,Gᵧ → m,θ' },
-        { id: '1', tag: '阶段 2', title: 'Cell 投票', sub: '8×8 → 9 维直方图' },
-        { id: '2', tag: '阶段 3', title: 'Block 归一化', sub: '2×2 → 36 维 L2' },
-        { id: '3', tag: '阶段 4', title: '拼接全向量', sub: '105×36 = 3780 维' },
-        { id: 'real', tag: '实景联动', title: '人像实图验证', sub: '拖 Block 看投票' },
-      ],
-      s.stage,
-      'HOG 算法全景流程',
-    ),
+  overview: hogOverviewSvg,
   onStage: (s, id) => {
+    s.demo = 0;
     s.stage = id;
   },
+  play: (s, d) => {
+    let next = ((s.demo || 0) + d + 9) % 9;
+    applyHogDemo(s, next === 0 ? 9 : next);
+  },
+  delay: 1650,
+  playStatus: (s) => (s.demo ? hogDemoSteps[s.demo] : '点击「播放 / 下一步」可按 9 步自动演示同一像素贯穿全流程'),
   guide:
-    '<b>先点顶部全景图从左往右走完 4 个阶段</b>（全部使用同一像素算例 Gₓ=30, Gᵧ=40, m=50, θ=53.13° 贯通到底！），再点最右侧「人像实图验证」，亲手在真实人像上拖动蓝色 Block 框、点选任意像素并开关对比度与 L2 归一化。',
+    '前 4 个阶段使用<b>完全同一份数据</b>首尾相连：阶段 1 的中心像素就是阶段 2 中 Cell 1 的第 1 票，阶段 2 算出的完整 Cell 1 直方图直接拼入阶段 3 的 2×2 Block（36 维或 48 维）做真实 L2 归一化，再拼入阶段 4 的完整特征向量——红色柱子全程追踪该像素所在方向桶的数值变化。',
   presets: [
-    { label: '① 单像素算梯度（53.13°, m=50）', state: { stage: '0', bottom: 50, right: 50, deg: '180', bins: '9' } },
-    { label: '① 测试负分量（看三层角度转换）', state: { stage: '0', bottom: 50, right: 0, deg: '180', bins: '9' } },
-    { label: '② Cell 前 2 票同落桶 2（50→80）', state: { stage: '1', bottom: 50, right: 50, count: 2, deg: '180', bins: '9' } },
-    { label: '③ Block 重叠与 L2 抗对比度变化', state: { stage: '2', blockJ: 2, gain: 2, bins: '9' } },
-    { label: '④ 拼接 3780 维全向量', state: { stage: '3', win: '128 × 64', stride: '8', bins: '9', progress: 100 } },
-    { label: '★ 实景人像拖动 Block 投票', state: { stage: 'real', bins: '9', deg: '180', contrast: 1, light: 0, norm: '开启' } },
+    { label: '单像素梯度（53.13°, m=50）', state: { stage: '0', demo: 0, bottom: 50, right: 50, deg: '180', bins: '9', win: '128 × 64', stride: '8' } },
+    { label: '负分量三层角度（30, −10）', state: { stage: '0', demo: 0, bottom: 50, right: 0, deg: '180', bins: '9', win: '128 × 64', stride: '8' } },
+    { label: 'Cell 投票（前两票累加至 80）', state: { stage: '1', demo: 0, bottom: 50, right: 50, count: 2, deg: '180', bins: '9', win: '128 × 64', stride: '8' } },
+    { label: 'Block 36 维真实 L2 归一化', state: { stage: '2', demo: 0, bottom: 50, right: 50, blockJ: 1, gain: 2, bins: '9', win: '128 × 64', stride: '8' } },
+    { label: '256×128 / 12 桶（22320 维）', state: { stage: '3', demo: 0, win: '256 × 128', stride: '8', bins: '12', progress: 100 } },
+    { label: '实景人像拖动 Block 投票', state: { stage: 'real', demo: 0, bins: '9', deg: '180', contrast: 1, light: 0, norm: '开启' } },
   ],
   controls: [
     range('bottom', '下方像素灰度', 0, 100, 50),
@@ -227,7 +404,7 @@ lesson('5-2', 'HOG 梯度方向直方图', {
     choice('deg', '方向范围', '180|360'),
     choice('bins', '方向桶数', '9|12'),
     range('count', 'Cell 已投票像素', 0, 64, 2),
-    range('blockJ', 'Block 位置序号', 1, 105, 2),
+    range('blockJ', 'Block 位置序号', 1, 105, 1),
     range('gain', '对比度倍数', 0.5, 3, 2, 0.5),
     choice('win', '检测窗高×宽', '128 × 64|256 × 128'),
     choice('stride', 'Block 步长(px)', '8|16'),
@@ -236,12 +413,15 @@ lesson('5-2', 'HOG 梯度方向直方图', {
     range('light', '实图亮度偏移', -50, 50, 0),
     choice('norm', 'Block L2 归一化', '开启|关闭'),
   ],
-  init: { stage: '0', bx: 5, by: 3, px: 91 },
+  init: { stage: '0', demo: 0, bx: 5, by: 3, px: 91 },
+  change: (s, k) => {
+    if (k !== '__preset') s.demo = 0;
+  },
   disabled: (s, k) => {
     const allowed = {
       '0': ['bottom', 'right', 'deg', 'bins'],
       '1': ['count', 'bottom', 'right', 'deg', 'bins'],
-      '2': ['blockJ', 'gain', 'bins'],
+      '2': ['blockJ', 'gain', 'bins', 'bottom', 'right', 'deg'],
       '3': ['win', 'stride', 'bins', 'progress'],
       real: ['deg', 'bins', 'contrast', 'light', 'norm'],
     }[s.stage];
@@ -249,38 +429,47 @@ lesson('5-2', 'HOG 梯度方向直方图', {
   },
   hit: {
     move: (s, x, y) => {
+      s.demo = 0;
       s.by = round(x * 6);
       s.bx = round(y * 14);
     },
-    px: (s, x, y) => (s.px = floor(y * 15.999) * 16 + floor(x * 15.999)),
+    px: (s, x, y) => {
+      s.demo = 0;
+      s.px = floor(y * 15.999) * 16 + floor(x * 15.999);
+    },
   },
   params: [
-    { key: 'bottom', name: '下方 / 右侧灰度', meaning: '决定中心像素的纵向梯度 Gₓ = 下−20 与横向梯度 Gᵧ = 右−10', effect: '改变梯度箭头朝向与长度，从而改变落入的方向桶与投票权重', watch: '阶段 1 红色梯度箭头与阶段 2 对应直方图柱高' },
-    { key: 'deg', name: '方向范围（180°/360°）', meaning: '180° 无符号把相反明暗边缘合并，360° 有符号区分由暗到亮与由亮到暗', effect: '同样 9 桶时，180° 每桶宽 20°，360° 每桶宽 40°', watch: '罗盘扇区宽度与「三层角度转换」读数' },
-    { key: 'count', name: 'Cell 已投票像素', meaning: '逐步将 8×8 Cell 里的 64 个像素逐一投入方向直方图', effect: '前两票均落入桶 2（50 + 30 = 80），直观看懂幅值加权累加', watch: '8×8 网格红框、罗盘蓝扇区与右侧红柱三方同步变化' },
-    { key: 'norm', name: 'Block L2 归一化', meaning: '把 Block 内 4 个 Cell 拼成的向量除以自身 L2 长度', effect: '开启后调动对比度滑块，直方图形状几乎保持纹丝不动', watch: '实景图直方图纵轴高度随对比度变化是否稳定' },
+    { key: 'bottom', name: '下方 / 右侧灰度', meaning: '决定中心像素的纵向梯度 Gₓ = 下−20 与横向梯度 Gᵧ = 右−10', effect: '同步改变阶段 1 梯度矢量、阶段 2 的 Cell 1 投票与阶段 3 的 36 维块归一化结果', watch: '阶段 1 红色箭头、阶段 2 红柱与阶段 3 红柱的联动数值' },
+    { key: 'deg', name: '方向范围（180°/360°）', meaning: '180° 无符号合并相反明暗边界，360° 有符号区分明暗方向', effect: '同样 9 桶时，180° 每桶宽 20°，360° 每桶宽 40°', watch: '罗盘扇区宽度与三层角度分解表' },
+    { key: 'count', name: 'Cell 已投票像素', meaning: '逐步将 8×8 Cell 里的 64 个像素投入方向直方图', effect: '可观察前两个方向相近的像素如何先后向同一方向桶累加幅值', watch: '8×8 网格红框、罗盘扇区与直方图红柱' },
+    { key: 'gain', name: '对比度倍数', meaning: '将当前 Block 内所有像素梯度同步放大或缩小若干倍', effect: '归一化前所有柱高成倍变化，除以 ‖v‖₂ 后全部 36/48 维分量严格保持不变', watch: '阶段 3 中间柱图与右侧归一化柱图对比' },
+    { key: 'norm', name: 'Block L2 归一化', meaning: '把 Block 内 4 个 Cell 拼成的向量除以自身 L2 范数', effect: '开启后改变实图对比度，直方图形状保持稳定', watch: '实图验证模式下直方图纵轴高度变化' },
   ],
   draw: (s) => {
-    let gx = s.bottom - 20,
-      gy = s.right - 10,
-      ang = hogAngles(gx, gy),
-      d = +s.deg,
-      n = +s.bins,
-      w = d / n,
-      th = d === 180 ? ang.deg180 : ang.deg360,
-      bin = floor((th * n) / d) % n;
-    s._hog = { gx, gy, ang, d, n, w, th, bin };
+    let p = hogPipe(s),
+      { gx, gy, ang, d, n, w, th, bin } = p;
+    rt(s).hog = p;
 
     if (s.stage === '0') {
       let px = 136 + gy * 0.92,
-        py = 76 + gx * 0.92;
+        py = 76 + gx * 0.92,
+        dm = s.demo || 0;
+      let cellMark = (i) => {
+        if (dm === 1) return i === 4 ? lemon : false;
+        if (dm === 2) return i === 1 || i === 7 ? true : i === 4 ? '#f1f5f9' : false;
+        if (dm === 3) return i === 3 || i === 5 ? lemon : i === 4 ? '#f1f5f9' : false;
+        return i === 1 || i === 7 ? true : i === 3 || i === 5 ? lemon : false;
+      };
+      let showGx = dm === 0 || dm >= 2,
+        showGy = dm === 0 || dm >= 3,
+        showVec = dm === 0 || dm >= 4,
+        dimCompass = dm >= 1 && dm <= 4;
       return (
         row(
           panel(
-            '3×3 局部像素（蓝算上下 Gₓ，黄算左右 Gᵧ）',
-            matrix([10, 20, 30, 10, 20, s.right, 10, s.bottom, 60], 3, 62, 8, 56, (i) =>
-              i === 1 || i === 7 ? true : i === 3 || i === 5 ? lemon : false,
-            ),
+            '3×3 局部像素（蓝算 Gₓ，黄算 Gᵧ）',
+            matrix([10, 20, 30, 10, 20, s.right, 10, s.bottom, 60], 3, 62, 8, 56, cellMark) +
+              (dm === 1 ? box(118, 64, 56, 56, 'none', red, 2) : ''),
             300,
             190,
           ),
@@ -290,15 +479,15 @@ lesson('5-2', 'HOG 梯度方向直方图', {
               arrow(40, 72, 272, 72, gray) +
               txt(152, 154, 'x↓', gray, 12) +
               txt(278, 60, 'y→', gray, 12) +
-              line(136, 72, 136, py - 4, blue, 3) +
-              line(136, py - 4, px, py - 4, amber, 3) +
-              (ang.mag ? arrow(136, 72, px, py - 4, red, 2.5) : '') +
+              (showGx ? line(136, 72, 136, py - 4, blue, 3) : '') +
+              (showGy ? line(136, py - 4, px, py - 4, amber, 3) : '') +
+              (showVec && ang.mag ? arrow(136, 72, px, py - 4, red, 2.5) : '') +
               dotAt(136, 72, 3.2, ink) +
-              txt(150, 179, `幅值 m = ${fix(ang.mag)}`, red, 12.5, 'middle', mono),
+              txt(150, 179, showVec ? `幅值 m = ${fix(ang.mag)}` : showGy ? `Gₓ=${gx}, Gᵧ=${gy}` : showGx ? `Gₓ = ${s.bottom} − 20 = ${gx}` : '中心像素 = 20', red, 12.5, 'middle', mono),
             300,
             190,
           ),
-          hogCompassSvg(ang, d, n, ang.mag),
+          hogCompassSvg(ang, d, n, ang.mag, dimCompass),
         ) +
         note(
           `Gₓ=${gx}，Gᵧ=${gy}`,
@@ -311,32 +500,19 @@ lesson('5-2', 'HOG 梯度方向直方图', {
     }
 
     if (s.stage === '1') {
-      let a = seq(64, (i) =>
-        i === 0 ? [th, ang.mag] : i === 1 ? [48 % d, 30] : [(37 * i + 20) % d, 5 + (i % 13)],
-      );
-      let h = Array(n).fill(0),
-        curBin = -1,
-        curMag = 0,
-        curAng = 0;
-      for (let [angle, v] of a.slice(0, s.count)) {
-        curBin = floor(angle / w) % n;
-        curAng = angle;
-        curMag = v;
-        if (v > 0) h[curBin] += v;
-      }
-      let curAObj = { raw: curAng, deg360: curAng, deg180: curAng % 180 };
-      s._hog.cell = { h, curBin, curMag, curAng, a };
+      let { cellPixels, cellCur, curBin, curMag, curAng } = p,
+        curAObj = { raw: curAng, deg360: curAng, deg180: curAng % 180 };
       return (
         row(
           panel(
-            `8×8 Cell 像素梯度阵（已投 ${s.count}/64 票）`,
+            `Cell 1（8×8 像素，已投 ${s.count}/64 票）`,
             repeat(64, (i) => {
               let x = 76 + (i % 8) * 21,
                 y = 14 + floor(i / 8) * 21,
-                r = (a[i][0] * PI) / 180;
+                r = (cellPixels[i][0] * PI) / 180;
               return (
                 box(x - 10.5, y - 10.5, 21, 21, i < s.count ? pale : white, i === s.count - 1 ? red : grid, i === s.count - 1 ? 1.8 : 1) +
-                (a[i][1]
+                (cellPixels[i][1]
                   ? arrow(x - 6 * sin(r), y - 6 * cos(r), x + 6 * sin(r), y + 6 * cos(r), i < s.count ? blue : grid, 1.1, 3)
                   : '')
               );
@@ -346,16 +522,16 @@ lesson('5-2', 'HOG 梯度方向直方图', {
           ),
           hogCompassSvg(curAObj, d, n, curMag),
           panel(
-            `Cell ${n} 维方向直方图（红柱为当前落桶）`,
-            plot([[h, blue]], { bars: true, pick: curMag ? curBin : -1, h: 186, hig: max(90, ...h), ticks: seq(n) }),
+            `Cell 1 的 ${n} 维方向直方图（红柱=当前落桶）`,
+            plot([[cellCur, blue]], { bars: true, pick: curMag ? curBin : -1, h: 186, hig: max(90, ...cellCur), ticks: seq(n) }),
             300,
             190,
           ),
         ) +
         note(
-          s.count ? `第 ${s.count} 像素：方向 ${fix(curAng)}° → 落入桶 <b>${curBin}</b>` : '尚未投票（拖动「Cell 已投票像素」看逐票累加）',
-          curMag ? `桶 ${curBin}：${fix(h[curBin] - curMag)} + <b>${fix(curMag)}</b> = <b>${fix(h[curBin])}</b>` : '零梯度不投票',
-          `前两票合计：${s.count >= 2 && floor(48 / w) === bin ? `同落桶 ${bin} → ${fix(ang.mag + 30)}` : `第 1 票 m=${fix(ang.mag)}，第 2 票 m=30`}`,
+          s.count ? `第 ${s.count} 像素：方向 ${fix(curAng)}° → 落入桶 <b>${curBin}</b>` : '尚未投票（拖动「Cell 已投票像素」观察累加）',
+          curMag ? `桶 ${curBin}：${fix(cellCur[curBin] - curMag)} + <b>${fix(curMag)}</b> = <b>${fix(cellCur[curBin])}</b>` : '零梯度不投票',
+          `完整 64 像素后 Cell 1 桶 ${bin} 合计 = <b>${fix(p.cellFull[bin])}</b>（将直接送入阶段 3）`,
         )
       );
     }
@@ -364,85 +540,90 @@ lesson('5-2', 'HOG 梯度方向直方图', {
       let i = s.blockJ - 1,
         g = s.gain,
         blockBox = (k, c) => box(104 + (k % 7) * 11, 3 + floor(k / 7) * 11, 22, 22, 'none', c, 2);
+      let cellColor = (idx) => (idx === bin ? red : idx < n ? blue : idx < 2 * n ? '#64748b' : idx < 3 * n ? '#94a3b8' : '#cbd5e1');
+      let unitColor = (idx) => (idx === bin ? red : idx < n ? green : idx < 2 * n ? '#64748b' : idx < 3 * n ? '#94a3b8' : '#cbd5e1');
+      let maxBefore = max(120, ...p.rawBlock) * 3;
       return (
         row(
           panel(
-            '128×64 窗 · 橙框上一块 / 蓝框当前块',
-            gridAt(104, 3, 8, 16, 11) + (i ? blockBox(i - 1, amber) : '') + blockBox(i, blue),
+            `Block #${s.blockJ} 位置（蓝）与 Cell 1 来源`,
+            gridAt(104, 3, 8, 16, 11) + (i ? blockBox(i - 1, amber) : '') + blockBox(i, blue) + txt(150, 184, `含阶段 2 的 Cell 1 + 其余 3 个 Cell`, blue, 11),
             300,
-            190,
+            192,
           ),
           panel(
-            '当前 Block 内 4 个 Cell（黄=重叠复用）',
-            matrix(
-              [0, 1, 8, 9].map((k) => k + floor(i / 7) * 8 + (i % 7)),
-              2,
-              86,
-              24,
-              64,
-              (k) => (i % 7 && k % 2 === 0 ? lemon : true),
-            ) + txt(150, 174, `4 Cell × ${n} 维 = ${4 * n} 维/块`, blue, 13),
+            `归一化前 ${p.u} 维向量（对比度 ×${g}）`,
+            plot([[p.scaledBlock, blue]], {
+              bars: true,
+              h: 186,
+              hig: maxBefore,
+              barColor: cellColor,
+              ticks: [[0, 'C1'], [n, 'C2'], [2 * n, 'C3'], [3 * n, 'C4']],
+              vlines: [[n - 0.5, grid, '', '2 2'], [2 * n - 0.5, grid, '', '2 2'], [3 * n - 0.5, grid, '', '2 2']],
+            }) + pillTxt(284, 18, `红柱=C1桶${bin}: ${fix(p.scaledBlock[bin], 1)}`, red, 10.5, 'end', mono),
             300,
-            190,
+            192,
           ),
           panel(
-            `对比度 ×${g}：归一化前(蓝) vs 归一化后(绿)`,
-            plot([[ [3 * g, 4 * g], blue ]], { bars: true, w: 145, h: 170, hig: 12, ticks: [[0, '桶A'], [1, '桶B']] }) +
-              `<g transform="translate(150,0)">${plot([[[0.6, 0.8], green]], { bars: true, w: 145, h: 170, hig: 1, ticks: [[0, '桶A'], [1, '桶B']] })}</g>`,
+            `L2 归一化后 ${p.u} 维向量（v / ‖v‖₂ 恒定）`,
+            plot([[p.unitBlock, green]], {
+              bars: true,
+              h: 186,
+              hig: max(0.55, ...p.unitBlock) * 1.12,
+              barColor: unitColor,
+              ticks: [[0, 'C1'], [n, 'C2'], [2 * n, 'C3'], [3 * n, 'C4']],
+              vlines: [[n - 0.5, grid, '', '2 2'], [2 * n - 0.5, grid, '', '2 2'], [3 * n - 0.5, grid, '', '2 2']],
+            }) + pillTxt(284, 18, `红柱恒为 ${fix(p.unitBlock[bin], 3)}`, red, 10.5, 'end', mono),
             300,
-            190,
+            192,
           ),
         ) +
         note(
-          `第 ${s.blockJ} / 105 块（每块 4 × ${n} = <b>${4 * n} 维</b>）`,
-          `原向量 (${fix(3 * g)}, ${fix(4 * g)})，长度 ‖v‖ = ${fix(5 * g)}`,
-          `L2 归一化后恒为 <b>(0.6, 0.8)</b>`,
+          `Cell 1 桶 ${bin} 原始值 <b>${fix(p.rawBlock[bin], 1)}</b> → ×${g} 后 <b>${fix(p.scaledBlock[bin], 1)}</b>`,
+          `${p.u} 维 L2 范数 ‖v‖₂ = <b>${fix(p.normScaled, 1)}</b>`,
+          `归一化后该分量恒为 <span style="color:${green}"><b>${fix(p.unitBlock[bin], 4)}</b></span>（与对比度倍数无关）`,
         )
       );
     }
 
     if (s.stage === '3') {
-      let hWin = parseInt(s.win),
-        p = +s.stride,
-        r = outSize(hWin, 16, 0, p),
-        c = outSize(hWin / 2, 16, 0, p),
-        z = r * c,
-        doneN = floor((z * s.progress) / 100),
-        u = 4 * n;
-      s._hog.vec = { hWin, p, r, c, z, doneN, u };
+      let doneN = floor((p.blocks * s.progress) / 100);
       return (
         row(
           panel(
-            `滑窗放置网格：纵向 ${r} × 横向 ${c} = ${z} 块`,
-            repeat(z, (i) =>
+            `滑窗网格：纵向 ${p.rows} × 横向 ${p.cols} = ${p.blocks} 块`,
+            repeat(p.blocks, (i) =>
               box(
-                150 + (((i % c) - c / 2) * 156) / r,
-                10 + (floor(i / c) * 156) / r,
-                156 / r,
-                156 / r,
-                i < doneN ? blue : white,
+                150 + (((i % p.cols) - p.cols / 2) * 156) / p.rows,
+                10 + (floor(i / p.cols) * 156) / p.rows,
+                156 / p.rows,
+                156 / p.rows,
+                i === 0 ? red : i < doneN ? blue : white,
                 grid,
                 0.6,
               ),
-            ),
+            ) + txt(150, 176, '红格 = 上阶段归一化后的第 1 块', red, 10.5),
             300,
-            184,
+            188,
           ),
           panel(
             '串联拼接为整幅窗口的特征向量',
-            box(16, 68, 268, 28, white, grid) +
-              box(16, 68, (268 * doneN) / z, 28, blue) +
-              txt(150, 40, `已拼接 ${doneN} / ${z} 块`, ink, 14) +
-              txt(150, 126, `${doneN * u} / ${z * u} 维`, blue, 16, 'middle', mono) +
-              txt(150, 154, `${r} × ${c} × 4 × ${n} = ${z * u} 维`, gray, 12.5, 'middle', mono),
+            box(16, 62, 268, 28, white, grid) +
+              box(16, 62, (268 * doneN) / p.blocks, 28, blue) +
+              (doneN > 0 ? box(16, 62, max(6, 268 / p.blocks), 28, red) : '') +
+              txt(150, 36, `已拼接 ${doneN} / ${p.blocks} 块（红段=第 1 块 ${p.u} 维）`, ink, 12.5) +
+              txt(150, 118, `${doneN * p.u} / ${p.totalDim} 维`, blue, 16, 'middle', mono) +
+              txt(150, 146, `${p.rows} × ${p.cols} × 4 × ${p.n} = ${p.totalDim} 维`, gray, 12, 'middle', mono) +
+              txt(150, 170, `其中第 ${bin + 1} 维数值来自阶段 3：${fix(p.unitBlock[bin], 4)}`, red, 11, 'middle', mono),
             300,
-            184,
+            188,
           ),
         ) +
         note(
-          `纵向 (${hWin}−16)÷${p}+1 = <b>${r}</b>`,
-          `横向 (${hWin / 2}−16)÷${p}+1 = <b>${c}</b>`,
-          `总特征维度 = <b>${z * u} 维</b>`,
+          `纵向 (${p.hWin}−16)÷${p.stride}+1 = <b>${p.rows}</b>`,
+          `横向 (${p.wWin}−16)÷${p.stride}+1 = <b>${p.cols}</b>`,
+          `总特征维度 = <b>${p.totalDim} 维</b>`,
+          `追踪分量 v[${bin}] = <b>${fix(p.unitBlock[bin], 4)}</b>`,
         )
       );
     }
@@ -462,10 +643,10 @@ lesson('5-2', 'HOG 梯度方向直方图', {
         votes[cell * n + bIdx] += aa.mag;
         return { gx: gxR, gy: gyR, aa, angle, bin: bIdx, cell };
       }, 16),
-      p = cells[s.px],
+      pxObj = cells[s.px],
       den = s.norm === '开启' ? sqrt(dot(votes, votes) + 1e-8) : 1,
-      histV = votes.slice(p.cell * n, p.cell * n + n).map((v) => v / den);
-    s._hog.real = { p, den, rawBin: votes[p.cell * n + p.bin], normBin: histV[p.bin] };
+      histV = votes.slice(pxObj.cell * n, pxObj.cell * n + n).map((v) => v / den);
+    rt(s).hog.real = { p: pxObj, den, rawBin: votes[pxObj.cell * n + pxObj.bin], normBin: histV[pxObj.bin] };
     return (
       row(
         panel(
@@ -480,7 +661,7 @@ lesson('5-2', 'HOG 梯度方向直方图', {
         ),
         panel(
           '放大 Block（点选任意像素看投票）',
-          box(16 + 112 * (p.cell % 2), 6 + 112 * (p.cell >> 1), 112, 112, pale) +
+          box(16 + 112 * (pxObj.cell % 2), 6 + 112 * (pxObj.cell >> 1), 112, 112, pale) +
             gridAt(16, 6, 2, 2, 112) +
             cells
               .map(({ gx: gxR, gy: gyR, aa }, i) => {
@@ -500,53 +681,62 @@ lesson('5-2', 'HOG 梯度方向直方图', {
         ),
         panel(
           `所属 Cell 的 ${n} 维方向直方图`,
-          plot([[histV, blue]], { pick: p.aa.mag ? p.bin : -1, bars: true, h: 230, ticks: seq(n), x: 48 }),
+          plot([[histV, blue]], { pick: pxObj.aa.mag ? pxObj.bin : -1, bars: true, h: 230, ticks: seq(n), x: 48 }),
           300,
           236,
         ),
       ) +
       note(
-        `Gₓ=${fix(p.gx)}，Gᵧ=${fix(p.gy)}`,
-        p.aa.mag ? `原始 ${fix(p.aa.raw)}° → ${d}° 方向 ${fix(p.angle, 1)}° → 桶 <b>${p.bin}</b> (+${fix(p.aa.mag)})` : '零梯度，不投票',
+        `Gₓ=${fix(pxObj.gx)}，Gᵧ=${fix(pxObj.gy)}`,
+        pxObj.aa.mag ? `原始 ${fix(pxObj.aa.raw)}° → ${d}° 方向 ${fix(pxObj.angle, 1)}° → 桶 <b>${pxObj.bin}</b> (+${fix(pxObj.aa.mag)})` : '零梯度，不投票',
         `15 × 7 × 4 × ${n} = <b>${420 * n} 维</b>`,
       )
     );
   },
   narrate: (s) => {
-    let { gx, gy, ang, d, n, w, th, bin } = s._hog;
+    let p = rt(s).hog,
+      { gx, gy, ang, d, n, w, th, bin } = p;
+    if (s.demo === 1)
+      return `<b>自动演示（1/9）：</b>选定待计算像素（中心灰度 20），下一步将用它上下、左右四个直接邻居求一阶中心差分梯度。`;
+    if (s.demo === 2)
+      return `<b>自动演示（2/9）：</b>高亮上下两个邻居像素，计算行方向梯度 Gₓ = 下(${s.bottom}) − 上(20) = <b>${gx}</b>，中图绘出蓝色纵向分量。`;
+    if (s.demo === 3)
+      return `<b>自动演示（3/9）：</b>高亮左右两个邻居像素，计算列方向梯度 Gᵧ = 右(${s.right}) − 左(10) = <b>${gy}</b>，中图绘出橙色横向分量。`;
+    if (s.demo === 4)
+      return `<b>自动演示（4/9）：</b>由 Gₓ=${gx} 与 Gᵧ=${gy} 合成红色梯度矢量，计算梯度幅值 m = √((${gx})²+(${gy})²) = <b>${fix(ang.mag)}</b>，它将作为投票权重。`;
+    if (s.demo === 5)
+      return `<b>自动演示（5/9）：</b>右侧罗盘展示三层角度分解：原始 atan2=${fix(ang.raw)}° → 360° 有符号=${fix(ang.deg360)}° → 180° 无符号=${fix(ang.deg180)}°；当前落入蓝色高亮扇区 <b>桶 ${bin}</b>。`;
     if (s.stage === '0') {
-      if (!ang.mag) return `当前 Gₓ = 0、Gᵧ = 0 → 该像素周围完全平坦，幅值为 0，不会给任何方向桶投票。调大下方或右侧灰度试试！`;
-      return `三层角度务必分清：原始梯度角 <b>atan2(${gy}, ${gx}) = ${fix(ang.raw)}°</b> → 转为 0°～360° 有符号角为 <b>${fix(ang.deg360)}°</b> → 再对 180° 取余得无符号角 <b>${fix(ang.deg180)}°</b>。当前按 ${d}° 分 ${n} 桶（每桶宽 ${w}°），该像素方向 ${fix(th)}° 落入 <b>桶 ${bin} [${bin * w}°, ${(bin + 1) * w}°)</b>，投票权重为其幅值 <b>${fix(ang.mag)}</b>。`;
+      if (!ang.mag) return `当前 Gₓ = 0、Gᵧ = 0，该像素周围灰度平坦，幅值为 0，不会给任何方向桶投票。`;
+      return `三层角度对应关系：原始梯度角 <b>atan2(${gy}, ${gx}) = ${fix(ang.raw)}°</b> → 转为 0°～360° 有符号角为 <b>${fix(ang.deg360)}°</b> → 对 180° 取余得无符号角 <b>${fix(ang.deg180)}°</b>。当前按 ${d}° 分 ${n} 桶（每桶宽 ${w}°），该像素方向 ${fix(th)}° 落入 <b>桶 ${bin} [${bin * w}°, ${(bin + 1) * w}°)</b>，投票权重为其幅值 <b>${fix(ang.mag)}</b>。`;
     }
     if (s.stage === '1') {
-      let { h, curBin, curMag, curAng } = s._hog.cell;
-      if (!s.count) return `Cell 内 64 个像素尚未投票，所有柱高为 0。把「Cell 已投票像素」从 0 拖到 1、再到 2，观察前两个像素如何累加！`;
-      return `<b>方向决定投给谁，幅值决定投多少！</b> 当前第 ${s.count} 像素方向 ${fix(curAng)}° 落入桶 <b>${curBin}</b>，向该桶累加幅值 <b>${fix(curMag)}</b>（该桶现为 ${fix(h[curBin])}）。第 1 像素（${fix(th)}°, m=${fix(ang.mag)}）与第 2 像素（48°, m=30）${floor(48 / w) === bin ? `方向相近，都落入桶 ${bin}，把柱高共同抬升到 <b>${fix(ang.mag + 30)}</b>！` : '落在不同桶中分别累加。'}`;
+      if (!s.count) return `Cell 1 内 64 个像素尚未投票，所有柱高均为 0。拖动「Cell 已投票像素」可逐步观察各像素如何按方向落桶并累加幅值。`;
+      return `<b>方向决定投给哪个桶，幅值决定增加多少高度。</b> 当前第 ${s.count} 像素方向 ${fix(p.curAng)}° 落入桶 <b>${p.curBin}</b>，向该桶累加幅值 <b>${fix(p.curMag)}</b>（该桶现为 ${fix(p.cellCur[p.curBin])}）。第 1 像素（阶段 1 算例，${fix(th)}°, m=${fix(ang.mag)}）与第 2 像素（48°, m=30）${floor(48 / w) === bin ? `方向相近，共同落入桶 ${bin}，累加至 <b>${fix(ang.mag + 30)}</b>` : '分别落入不同方向桶'}；全部 64 像素投完后 Cell 1 桶 ${bin} 合计 <b>${fix(p.cellFull[bin])}</b>，直接传入阶段 3。`;
     }
     if (s.stage === '2')
-      return `每个 Block 由 2×2 个 Cell 组成（共 4×${n}=${4 * n} 维），每次只向右滑 1 个 Cell，因此与上一块共享黄色 2 个 Cell。看右侧对比：即使画面对比度放大 <b>${s.gain}×</b> 使原始票重成倍暴涨（${fix(3 * s.gain)}, ${fix(4 * s.gain)}），除以 L2 范数 ${fix(5 * s.gain)} 后结果始终锁定为 <span class="ok">(0.6, 0.8)</span>，这就是 Block 归一化抗光照变化的秘密！`;
-    if (s.stage === '3') {
-      let { hWin, p, r, c, z, u } = s._hog.vec;
-      return `在 ${hWin}×${hWin / 2} 窗口中，16×16 的 Block 按步长 ${p} 滑动：纵向可放 (${hWin}−16)÷${p}+1 = <b>${r}</b> 次，横向可放 (${hWin / 2}−16)÷${p}+1 = <b>${c}</b> 次，共 <b>${z}</b> 块 → 每块贡献 ${u} 维 → 串联得最终 <b>${z * u} 维</b> HOG 特征向量！`;
-    }
-    let { p, den, rawBin, normBin } = s._hog.real;
-    return `在真实人像中，当前选中像素梯度幅值 <b>${fix(p.aa.mag)}</b>，${p.aa.mag ? `向桶 ${p.bin} 投出一票（该桶原始总票 ${fix(rawBin)}${s.norm === '开启' ? ` ÷ 块 L2 范数 ${fix(den, 1)} = <b>${fix(normBin, 3)}</b>` : '，未做 L2 归一化'}）。` : '幅值为 0 不投票。'}试试把「实图对比度」从 1 拉到 2：开启 L2 归一化时直方图几乎不变，关闭时直方图立刻翻倍！`;
+      return `<b>同源数据延续：</b>将阶段 2 得到的完整 Cell 1（${n} 维，含追踪桶 ${bin} = ${fix(p.rawBlock[bin], 1)}）与另外 3 个 Cell 拼接为 <b>${p.u} 维 Block 向量</b>。当画面对比度乘以 <b>${s.gain}×</b> 时，中图所有柱高同比例放大（红柱变为 ${fix(p.scaledBlock[bin], 1)}），向量 L2 范数同步放大为 ‖v‖₂ = ${fix(p.normScaled, 1)}；逐项相除后，右图所有 ${p.u} 个分量严格保持不变（红柱恒为 <span class="ok">${fix(p.unitBlock[bin], 4)}</span>），从而有效抑制局部对比度与线性光照缩放的影响。`;
+    if (s.stage === '3')
+      return `在 ${p.hWin}×${p.wWin} 检测窗口中，16×16 Block 按步长 ${p.stride} 滑动：纵向可放 (${p.hWin}−16)÷${p.stride}+1 = <b>${p.rows}</b> 次，横向可放 (${p.wWin}−16)÷${p.stride}+1 = <b>${p.cols}</b> 次，共 <b>${p.blocks}</b> 块；每块贡献 ${p.u} 维，串联得最终 <b>${p.totalDim} 维</b>特征向量（其中第 1 块的第 ${bin + 1} 维即阶段 3 追踪值 <b>${fix(p.unitBlock[bin], 4)}</b>）。顶部全景图中的维数已同步更新。`;
+    let { p: pxObj, den, rawBin, normBin } = p.real;
+    return `在真实人像中，当前像素梯度幅值为 <b>${fix(pxObj.aa.mag)}</b>，${pxObj.aa.mag ? `向桶 ${pxObj.bin} 投出一票（该桶原始总票 ${fix(rawBin)}${s.norm === '开启' ? ` ÷ 块 L2 范数 ${fix(den, 1)} = <b>${fix(normBin, 3)}</b>` : '，未做 L2 归一化'}）。` : '幅值为 0，不投票。'}调节「实图对比度」可对比开启与关闭 L2 归一化时直方图纵轴的稳定性。`;
   },
   calcDetail: (s) => {
-    let { gx, gy, ang, d, n, w, bin } = s._hog;
-    if (s.stage === 'real' && s._hog.real) {
-      let p = s._hog.real.p;
-      gx = fix(p.gx);
-      gy = fix(p.gy);
-      ang = p.aa;
-      bin = p.bin;
+    let p = rt(s).hog,
+      { gx, gy, ang, d, n, w, bin } = p;
+    if (s.stage === 'real' && p.real) {
+      let pxObj = p.real.p;
+      gx = fix(pxObj.gx);
+      gy = fix(pxObj.gy);
+      ang = pxObj.aa;
+      bin = pxObj.bin;
     }
     if (s.stage === '2')
-      return `<div class="calc">Block L2 归一化验证：对比度 ×${s.gain} → 原始两桶 (${fix(3 * s.gain)}, ${fix(4 * s.gain)})，模长 ‖v‖ = √(${fix(3 * s.gain)}² + ${fix(4 * s.gain)}²) = ${fix(5 * s.gain)} → 归一化结果恒为 <b>(0.6, 0.8)</b>。</div>`;
-    if (s.stage === '3' && s._hog.vec) {
-      let { hWin, p, r, c, z, u } = s._hog.vec;
-      return `<div class="calc">全向量维度拆解：纵向 (${hWin}−16)÷${p}+1 = ${r} 块，横向 (${hWin / 2}−16)÷${p}+1 = ${c} 块 → 共 ${z} 块 × 4 Cell × ${n} 桶 = <b>${z * u} 维</b>。</div>`;
-    }
+      return `<div class="calc">阶段 2 → 阶段 3 数据延续：Cell 1 原始 ${n} 维直方图 = [${p.cellFull.map((v) => fix(v, 1)).join(', ')}]（红柱桶 ${bin} = ${fix(p.rawBlock[bin], 1)}，含阶段 1 像素贡献 +${fix(ang.mag, 1)}）</div>
+      <div class="calc">拼接其余 3 个 Cell 成 ${p.u} 维向量，乘以对比度 ${s.gain}× 后：桶 ${bin} = ${fix(p.scaledBlock[bin], 1)}，范数 ‖v‖₂ = ${fix(p.normScaled, 2)} → 归一化结果 = ${fix(p.scaledBlock[bin], 1)} ÷ ${fix(p.normScaled, 2)} = <b>${fix(p.unitBlock[bin], 4)}</b></div>
+      <div class="calc" style="color:${gray};font-weight:400">二维直觉小例：向量 (3, 4) 放大 ${s.gain} 倍得 (${fix(3 * s.gain)}, ${fix(4 * s.gain)})，除以模长 ${fix(5 * s.gain)} 仍恒为 (0.6, 0.8)。</div>`;
+    if (s.stage === '3')
+      return `<div class="calc">全向量维度：纵向 (${p.hWin}−16)÷${p.stride}+1 = ${p.rows} 块，横向 (${p.wWin}−16)÷${p.stride}+1 = ${p.cols} 块 → 共 ${p.blocks} 块 × 4 Cell × ${p.n} 桶 = <b>${p.totalDim} 维</b>（第 1 块追踪分量 v[${bin}] = <b>${fix(p.unitBlock[bin], 4)}</b>）。</div>`;
     return tabHtml(
       '角度层级|数值|说明',
       [
@@ -624,7 +814,7 @@ lesson('5-3', 'Haar 矩形特征', {
         if (sign(i, j, w)) pos += v;
         else neg += v;
       }
-    s._haar = { pos, neg, diff: pos - neg };
+    rt(s).haar = { pos, neg, diff: pos - neg };
     let mask = (x, y, b, annotated = false) => {
       const r =
         s.type === '边缘'
@@ -681,8 +871,8 @@ lesson('5-3', 'Haar 矩形特征', {
     );
   },
   narrate: (s) => {
-    let { pos, neg, diff } = s._haar;
-    return `当前「${s.type}」模板落在 (${s.x}, ${s.y})：白区像素和 ${pos}、黑区像素和 ${neg} → 差值 <b>${diff > 0 ? '+' + diff : diff}</b>。${abs(diff) > 6000 ? `<span class="ok">响应很强！</span>说明该处恰好存在与模板一致的明暗结构反差。` : '当前区域白黑两块平均亮度接近，特征响应较弱；试着把模板拖到眼睛与脸颊交界处对比。'}`;
+    let { pos, neg, diff } = rt(s).haar;
+    return `当前「${s.type}」模板落在 (${s.x}, ${s.y})：白区像素和 ${pos}、黑区像素和 ${neg}，差值为 <b>${diff > 0 ? '+' + diff : diff}</b>。${abs(diff) > 6000 ? `<span class="ok">响应显著：</span>说明该区域存在与模板形状相符的明暗反差。` : '当前区域白黑两块平均亮度接近，特征响应较弱；可将模板拖到眼睛与脸颊交界处对比。'}`;
   },
   formula: tex`R=\sum_{(x,y)\in W}f(x,y)-\sum_{(x,y)\in B}f(x,y)`,
   symbols: 'W 为模板白色矩形区域（权值 +1），B 为黑色矩形区域（权值 −1），差值 R 即 Haar 特征值。',

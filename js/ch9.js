@@ -15,7 +15,7 @@ function receptive(s) {
       shrink = mid && j === 1;
     areas.unshift(shrink ? [u * 2, v * 2, w * 2] : [u, v, w + 2]);
   }
-  s._rf = { x, y, areas, mid };
+  rt(s).rf = { x, y, areas, mid };
   if (matchMedia('(max-width:680px)').matches) {
     let list = sizes.map((size, i) => {
       let [u, v, w] = areas[i],
@@ -111,11 +111,11 @@ lesson('9-1', '局部连接、权值共享与感受野', {
   ],
   draw: receptive,
   narrate: (s) => {
-    let { areas, mid } = s._rf,
+    let { areas, mid } = rt(s).rf,
       r0 = areas[0][2];
     return mid
-      ? `<span class="ok">加入 2×2（步长 2）池化后</span>：回溯经过池化层时覆盖边长直接翻倍（3×3 → 6×6 → 8×8 → <b>10×10</b>），同样是 3 层网络，感受野从 7×7 暴涨到 <b>${r0}×${r0}</b>，而且池化层 <b>0 参数</b>！`
-      : `连续堆叠 3 层步长 1 的 3×3 卷积：每往前回看一层，区域四周各向外扩 1 格（1 → 3 → 5 → <b>7×7</b>）。两层 3×3 就能达到单层 5×5 的感受野，但权重从 25C² 降到 18C² 且多了一层非线性激活！`;
+      ? `<span class="ok">插入 2×2（步长 2）池化后：</span> 回溯经过池化层时覆盖边长翻倍（3×3 → 6×6 → 8×8 → <b>10×10</b>），同样是 3 层网络，原图感受野由 7×7 扩大至 <b>${r0}×${r0}</b>，且池化层不增加参数量。`
+      : `连续堆叠 3 层步长 1 的 3×3 卷积：每往前回溯一层，区域四周各向外扩展 1 格（1 → 3 → 5 → <b>7×7</b>）。两层 3×3 卷积即可达到单层 5×5 的感受野，同时权重从 25C² 减少至 18C² 并增加了一层非线性激活。`;
   },
   formula: tex`r_l=r_{l-1}+(k_l-1)j_{l-1},\qquad j_l=s_l\,j_{l-1}\qquad(r_0=1,\ j_0=1)`,
   symbols: 'rₗ 为第 l 层感受野边长，kₗ、sₗ 为该层核边长与步长，jₗ 为相邻结点在原图上的跨度。',
@@ -185,7 +185,7 @@ lesson('9-2', '卷积核、填充（Padding）与步长（Stride）', {
     let j = s.j % (n * n),
       ox = floor(j / n),
       oy = j % n;
-    s._sz = { W, K, P, S, total, n, rem, ox, oy };
+    rt(s).sz = { W, K, P, S, total, n, rem, ox, oy };
 
     // Left panel: 1D ruler showing every placement & dropped remainder cells in red
     let cw = min(28, 340 / total),
@@ -243,8 +243,8 @@ lesson('9-2', '卷积核、填充（Padding）与步长（Stride）', {
 
     return (
       row(
-        panel(`① 一维滑动拆解（总宽 ${W}+2×${P}=${total}）`, oneD, 380, 228),
-        panel(`② 二维同步视图：${total}×${total} → ${n}×${n}（点右格）`, in2d + arrow(194, 102, 210, 102, blue, 1.5, 5) + out2d + txt(102, 208, '补零输入（蓝框=当前窗）', gray, 11.5) + txt(302, 208, `输出 ${n}×${n}（选中 (${ox},${oy})）`, blue, 11.5), 400, 228),
+        panel(`一维滑动拆解（总宽 ${W}+2×${P}=${total}）`, oneD, 380, 228),
+        panel(`二维同步视图：${total}×${total} → ${n}×${n}（点右格）`, in2d + arrow(194, 102, 210, 102, blue, 1.5, 5) + out2d + txt(102, 208, '补零输入（蓝框=当前窗）', gray, 11.5) + txt(302, 208, `输出 ${n}×${n}（选中 (${ox},${oy})）`, blue, 11.5), 400, 228),
       ) +
       note(
         `⌊(${W} − ${K} + 2×${P}) ÷ ${S}⌋ + 1 = ⌊${total - K} ÷ ${S}⌋ + 1 = <b>${n}</b>`,
@@ -254,11 +254,11 @@ lesson('9-2', '卷积核、填充（Padding）与步长（Stride）', {
     );
   },
   narrate: (s) => {
-    let { W, K, P, S, total, n, rem } = s._sz;
-    return `总可用边长 ${W} + 2×${P} = <b>${total}</b>，减去核宽 ${K} 得可移动距离 <b>${total - K}</b> → 每次跨 S = ${S} 格，可完整移动 <b>${n - 1}</b> 次，加上起点本身共 <b>${n}</b> 个输出！${rem ? `<span class="warn">注意红底格：</span>最后只剩 <b>${rem}</b> 格，放不下下一次跨越，因此向下取整被直接舍弃！` : W === n ? '<span class="ok">恰好保持原输入尺寸不变（Same Padding）！</span>' : '末尾刚好贴齐边界，没有浪费任何一格。'}`;
+    let { W, K, P, S, total, n, rem } = rt(s).sz;
+    return `总可用边长 ${W} + 2×${P} = <b>${total}</b>，减去核宽 ${K} 得可移动距离 <b>${total - K}</b> → 每次跨 S = ${S} 格，可完整移动 <b>${n - 1}</b> 次，加上初始位置共 <b>${n}</b> 个输出。${rem ? `<span class="warn">末尾余格处理：</span>剩余 <b>${rem}</b> 格（红底）不足一次步长跨越，向下取整后被舍弃。` : W === n ? '<span class="ok">输出边长与输入完全一致（Same Padding）。</span>' : '末尾恰好对齐边界，无余格舍弃。'}`;
   },
   calcDetail: (s) => {
-    let { W, K, P, S, total, n, rem } = s._sz;
+    let { W, K, P, S, total, n, rem } = rt(s).sz;
     return `<div class="calc">分步代入：W_out = ⌊(${W} − ${K} + 2×${P}) / ${S}⌋ + 1 = ⌊${total - K} / ${S}⌋ + 1 = ${n - 1}${rem ? `（余 ${rem} 格舍去）` : ''} + 1 = <b>${n}</b></div>`;
   },
   formula: tex`W_{\rm out}=\left\lfloor\frac{W-K+2P}{S}\right\rfloor+1,\qquad \text{保尺寸（}S=1\text{）}:\ P=\frac{K-1}{2}`,
@@ -342,7 +342,7 @@ lesson('9-3', '多通道卷积、池化与参数量计算', {
       kSlices = [kernels.Prewitt, transpose(kernels.Prewitt), kernels['拉普拉斯']];
     const chSums = seq(cin, (c) => (conv ? dot(patches[c], kSlices[c]) : s.kind === '最大池化' ? max(...patches[c]) : fix(mean(patches[c]), 1)));
     const finalSum = conv ? sum(chSums) + biasAdd : chSums[0];
-    s._mc = { conv, K, cin, cout, outW, perKernel, params, chSums, finalSum, biasAdd };
+    rt(s).mc = { conv, K, cin, cout, outW, perKernel, params, chSums, finalSum, biasAdd };
 
     // Build textbook layered 3D-unfolded architecture SVG (820 x 260)
     let rowH = 74,
@@ -404,13 +404,13 @@ lesson('9-3', '多通道卷积、池化与参数量计算', {
     );
   },
   narrate: (s) => {
-    let { conv, K, cin, cout, outW, perKernel, params, chSums, finalSum, biasAdd } = s._mc;
+    let { conv, K, cin, cout, outW, perKernel, params, chSums, finalSum, biasAdd } = rt(s).mc;
     if (!conv)
-      return `<b>${s.kind}</b>在 ${cin} 个通道上<b>各自独立操作、绝不跨通道相加</b>，因此输入 ${cin} 通道、输出仍是 ${cin} 通道（尺寸 ${outW}×${outW}×${cin}），且全程<b>参数量为 0</b>！`;
-    return `单枚卷积核必须配齐 <b>${cin} 张 ${K}×${K} 权重切片</b>（共 ${perKernel} 个权重），分别与 ${cin} 个输入通道乘加得 (${chSums.join(') + (')})${biasAdd ? ' + 偏置 1' : ''} = <b>${finalSum}</b>，合成输出通道 1 的 1 个像素；重复配置 <b>${cout} 枚核</b>就产出 ${cout} 张特征图，总参数量 = (${perKernel}${biasAdd ? '+1' : ''}) × ${cout} = <b>${params.toLocaleString()}</b>。<span class="ok">试试拖动「输入边长 W」或「步长 S」</span>：输出尺寸变了，但参数量纹丝不动！`;
+      return `<b>${s.kind}</b>在 ${cin} 个通道上<b>各自独立操作、不跨通道相加</b>，因此输入 ${cin} 通道、输出仍为 ${cin} 通道（尺寸 ${outW}×${outW}×${cin}），且可学习参数量为 <b>0</b>。`;
+    return `单枚卷积核包含 <b>${cin} 张 ${K}×${K} 权重切片</b>（共 ${perKernel} 个权重），分别与 ${cin} 个输入通道乘加得 (${chSums.join(') + (')})${biasAdd ? ' + 偏置 1' : ''} = <b>${finalSum}</b>，合成输出通道 1 的 1 个像素；配置 <b>${cout} 枚核</b>则产出 ${cout} 张特征图，总参数量 = (${perKernel}${biasAdd ? '+1' : ''}) × ${cout} = <b>${params.toLocaleString()}</b>。调节「输入边长 W」或「步长 S」可验证：输出尺寸随之改变，但参数量保持不变。`;
   },
   calcDetail: (s) => {
-    let { conv, K, cin, cout, params, biasAdd } = s._mc;
+    let { conv, K, cin, cout, params, biasAdd } = rt(s).mc;
     return conv
       ? `<div class="calc">参数量拆解：单核权重 = ${K} × ${K} × ${cin} = ${K * K * cin}${biasAdd ? '（+1 偏置 = ' + (K * K * cin + 1) + '）' : ''} → 共 ${cout} 枚核 → 总计 <b>${params.toLocaleString()}</b> 个可学习参数（与输入宽高 ${s.winW}×${s.winW} 完全无关！）</div>`
       : `<div class="calc">${s.kind}层没有任何可学习权重，参数量恒为 <b>0</b>。</div>`;
@@ -439,50 +439,114 @@ function tinyCNN(v) {
   return { a, k, z, b, c, wFc, scores, tile };
 }
 
+function cnnOverviewSvg(s) {
+  let net = tinyCNN(s.v);
+  const nodes = [
+    { id: 'conv', tag: 'LAYER 1', title: '2×2 卷积', sub: `5×5 → 4×4 (v=${s.v})` },
+    { id: 'relu', tag: 'LAYER 2', title: 'ReLU 激活', sub: '4×4 负值归零 (0权)' },
+    { id: 'pool', tag: 'LAYER 3', title: '最大池化', sub: '4×4 → 2×2 (0权)' },
+    { id: 'fc', tag: 'LAYER 4', title: '展平与分类', sub: `甲=${net.scores[0]} / 乙=${net.scores[1]}` },
+    { id: 'vgg', tag: '工程尺度', title: '大网络参数账', sub: 'FC 参数占比分析' },
+  ];
+  if (isNarrowScreen()) return mobileStepperHtml(nodes, s.stage);
+
+  // Proportional layered feature-map overview diagram (5x5 -> 4x4 -> 4x4 -> 2x2 -> 4D -> Scores)
+  const card = (id, x, w, title, sub, graphic) => {
+    let on = String(s.stage) === id;
+    return `<g class="flownode${on ? ' active' : ''}" data-stage="${id}" role="button" tabindex="0" style="cursor:pointer">${box(x, 8, w, 98, on ? pale : white, on ? blue : '#b9c6d8', on ? 2 : 1.25, 4)}${graphic}${txt(x + w / 2, 78, title, on ? blue : ink, 12, 'middle', sans, 'font-weight="600"')}${txt(x + w / 2, 95, sub, on ? blue : gray, 10, 'middle', mono)}</g>`;
+  };
+  const miniGrid = (gx, gy, n, cell, hiFn) =>
+    repeat(n * n, (i) => {
+      let c = hiFn?.(i);
+      return box(gx + (i % n) * cell, gy + floor(i / n) * cell, cell, cell, c || white, '#94a3b8', 0.8);
+    });
+
+  // 1: 5x5 Input -> 4x4 Conv
+  const gConv = (x) =>
+    miniGrid(x + 14, 18, 5, 9, (i) => (i === 12 ? lemon : false)) +
+    arrow(x + 63, 40, x + 78, 40, blue, 1.3, 4) +
+    miniGrid(x + 82, 22, 4, 9, (i) => (net.z[i] < 0 ? rose : pale));
+  // 2: 4x4 ReLU
+  const gRelu = (x) =>
+    miniGrid(x + 48, 20, 4, 10, (i) => (net.z[i] < 0 ? '#eef2f7' : pale)) +
+    txt(x + 68, 66, 'max(0, z)', gray, 9.5, 'middle', mono);
+  // 3: 4x4 -> 2x2 Pool
+  const gPool = (x) =>
+    miniGrid(x + 18, 22, 4, 9, (i) => ((floor(i / 8) + floor((i % 4) / 2)) % 2 ? '#f1f5f9' : pale)) +
+    arrow(x + 58, 40, x + 74, 40, blue, 1.3, 4) +
+    miniGrid(x + 80, 26, 2, 14, () => pale);
+  // 4: 4D flatten -> Class scores
+  const gFc = (x) =>
+    repeat(4, (i) => box(x + 16 + i * 11, 32, 11, 16, pale, blue, 1) + txt(x + 21.5 + i * 11, 40, net.c[i], blue, 8.5, 'middle', mono)) +
+    arrow(x + 62, 40, x + 78, 40, blue, 1.3, 4) +
+    box(x + 82, 20, 56, 17, net.scores[0] >= net.scores[1] ? pale : white, net.scores[0] >= net.scores[1] ? blue : gray, 1, 3) +
+    txt(x + 110, 28.5, `甲 ${net.scores[0]}`, net.scores[0] >= net.scores[1] ? blue : ink, 10, 'middle', mono) +
+    box(x + 82, 42, 56, 17, net.scores[1] > net.scores[0] ? pale : white, net.scores[1] > net.scores[0] ? blue : gray, 1, 3) +
+    txt(x + 110, 50.5, `乙 ${net.scores[1]}`, net.scores[1] > net.scores[0] ? blue : ink, 10, 'middle', mono);
+  // 5: VGG FC bar comparison
+  const gVgg = (x) =>
+    box(x + 18, 24, 18, 12, '#94a3b8') +
+    txt(x + 42, 30, 'Conv', gray, 9.5, 'start', mono) +
+    box(x + 18, 42, 86, 12, rose, red, 1) +
+    txt(x + 61, 48, 'FC 占大头', red, 9.5, 'middle', sans);
+
+  let body =
+    card('conv', 8, 134, '2×2 卷积', `5×5 → 4×4 (v=${s.v})`, gConv(8)) +
+    arrow(142, 57, 160, 57, gray, 1.3, 5) +
+    card('relu', 162, 136, 'ReLU 激活', '4×4 负值置零', gRelu(162)) +
+    arrow(298, 57, 316, 57, gray, 1.3, 5) +
+    card('pool', 318, 134, '最大池化', '4×4 → 2×2', gPool(318)) +
+    arrow(452, 57, 470, 57, gray, 1.3, 5) +
+    card('fc', 472, 154, '展平与分类', `4 维 → 甲/乙`, gFc(472)) +
+    line(638, 18, 638, 96, grid, 1.1, '3 3') +
+    card('vgg', 652, 158, '大网络参数账', '边长翻倍 → 权重 ×4', gVgg(652));
+  return svg(820, 114, body, '小型 CNN 比例化分层全景图');
+}
+
+const cnnPlayOrder = ['conv', 'relu', 'pool', 'fc'];
+
 lesson('9-4', '一个完整的小型 CNN 前向传播', {
   stars: 3,
   kind: 'flow',
   hideDisabled: true,
   calcOpen: true,
-  hint: '拖动「输入中心值 v」或点击顶部 6 层全景图，亲眼看改动 1 个像素怎样一路传导至最终分类！',
-  why: '把卷积、ReLU、池化、展平、全连接分别拆开看懂还不够——把它们首尾相接，亲手改一下输入矩阵正中央的一个像素值，看这个数字的变动怎样像多米诺骨牌一样穿过 6 层改变最终类别得分，你才真正打通了 CNN 的任督二脉！',
+  hint: '修改「输入中心像素 v」并点击「播放 / 下一步」，逐层追踪该数字如何影响最终分类结果',
+  why: '分别理解卷积、ReLU、池化、展平与全连接后，把它们首尾串联成一个小型完整网络：修改输入矩阵中心的一个像素，观察这一变化如何逐层传递至最终类别得分，能把各层之间的衔接关系完全打通。',
   principle: [
-    '下面是一座麻雀虽小五脏俱全的 6 层微型 CNN（总计仅 12 个权重）：',
+    '下面是一座完整的 6 层微型 CNN（总计 12 个可学习权重）：',
     {
       ol: [
-        '<b>5×5 输入图像</b> → 正中央格 (2, 2) 的灰度值 v 可由你随时修改。',
-        '<b>2×2 卷积层（4 个权重 [−1, 1; −1, 1]）</b> → 专门检测「右亮左暗」竖直边界，不补零输出 4×4 特征图。',
-        '<b>ReLU 激活层（0 权重）</b> → 把所有负响应截断为 0，引入非线性。',
-        '<b>2×2 步长 2 最大池化（0 权重）</b> → 每 2×2 小块只保留最强激活值，4×4 压缩为 2×2。',
-        '<b>展平（Flatten）</b> → 把 2×2 排成 4 维一维向量，只改排列不改数值。',
-        '<b>全连接分类层（4×2 = 8 个权重）</b> → 分别算出「类别甲」与「类别乙」的原始得分，得分高者胜出！',
+        '<b>5×5 输入图像</b> — 正中央格 (2, 2) 的灰度值 v 可随时修改。',
+        '<b>2×2 卷积层（4 个权重 [−1, 1; −1, 1]）</b> — 检测「右亮左暗」竖直边界，不补零输出 4×4 特征图。',
+        '<b>ReLU 激活层（0 权重）</b> — 将所有负响应截断为 0，引入非线性。',
+        '<b>2×2 步长 2 最大池化（0 权重）</b> — 每 2×2 小块保留最大激活值，4×4 压缩为 2×2。',
+        '<b>展平（Flatten）</b> — 将 2×2 矩阵按行排成 4 维向量，只改排列不改数值。',
+        '<b>全连接分类层（4×2 = 8 个权重）</b> — 分别算出「类别甲」与「类别乙」的得分，得分高者胜出。',
       ],
     },
   ],
-  overview: (s) =>
-    pipelineSvg(
-      [
-        { id: 'conv', tag: 'LAYER 1', title: '2×2 卷积', sub: '5×5 → 4×4 (4权)' },
-        { id: 'relu', tag: 'LAYER 2', title: 'ReLU 激活', sub: '负值置零 (0权)' },
-        { id: 'pool', tag: 'LAYER 3', title: '最大池化', sub: '4×4 → 2×2 (0权)' },
-        { id: 'fc', tag: 'LAYER 4', title: '展平与分类', sub: '4→2 类 (8权)' },
-        { id: 'vgg', tag: '工程尺度', title: '大网络参数账', sub: 'FC 为什么占大头' },
-      ],
-      s.stage,
-      '小型 CNN 完整前向传播',
-    ),
+  overview: cnnOverviewSvg,
   onStage: (s, id) => {
     s.stage = id;
   },
+  play: (s, d) => {
+    let idx = cnnPlayOrder.indexOf(s.stage);
+    s.stage = cnnPlayOrder[(idx < 0 ? 0 : idx + d + cnnPlayOrder.length) % cnnPlayOrder.length];
+  },
+  delay: 1600,
+  playStatus: (s) => {
+    let idx = cnnPlayOrder.indexOf(s.stage);
+    return idx >= 0 ? `前向传播第 ${idx + 1} / 4 阶段（v = ${s.v}）` : '工程尺度参数分析';
+  },
   guide:
-    '<b>先点击顶部流程图的 4 个阶段顺次看一遍</b>，再把「输入中心像素 v」从 5 改到 9 或 0——观察输入中心（蓝格）牵一发而动全身，改变卷积输出里相邻 4 格，最终甚至翻转类别甲与类别乙的胜负！最后点「大网络参数账」看真实 VGG 网络中池化前后的全连接参数暴涨。',
+    '点击顶部比例化特征图流程（或按「播放」）逐层查看前向传播，再将「输入中心像素 v」由 5 改为 0 或 9，观察单个像素的改动如何穿过 4 个卷积窗口、ReLU、池化与全连接，最终改变类别甲与类别乙的胜负。',
   presets: [
     { label: 'v=5 · 卷积层（默认：甲 3 vs 乙 1）', state: { stage: 'conv', v: 5, j: 6 } },
-    { label: '把中心改成 v=0 → 追踪至分类（乙 4 反超甲 −1！）', state: { stage: 'fc', v: 0, j: 6 } },
-    { label: '把中心改成 v=9 → 追踪至分类（甲 11 大胜！）', state: { stage: 'fc', v: 9, j: 6 } },
-    { label: '看 ReLU 截断全部负值', state: { stage: 'relu', v: 5 } },
-    { label: '看 2×2 最大池化提取最强响应', state: { stage: 'pool', v: 5, q: 1 } },
-    { label: '真实大网络：末端特征图 7 vs 14 的参数爆炸', state: { stage: 'vgg', bigSide: '14' } },
+    { label: 'v=0 · 分类层（乙 4 超过甲 −1）', state: { stage: 'fc', v: 0, j: 6 } },
+    { label: 'v=9 · 分类层（甲 11 领先乙 −3）', state: { stage: 'fc', v: 9, j: 6 } },
+    { label: 'ReLU 截断负响应', state: { stage: 'relu', v: 5 } },
+    { label: '2×2 最大池化下采样', state: { stage: 'pool', v: 5, q: 1 } },
+    { label: '大网络末端边长 7→14（参数×4）', state: { stage: 'vgg', bigSide: '14' } },
   ],
   controls: [
     range('v', '输入中心像素 v', 0, 9, 5),
@@ -497,18 +561,18 @@ lesson('9-4', '一个完整的小型 CNN 前向传播', {
     (k === 'bigSide' && s.stage !== 'vgg') ||
     (k === 'v' && s.stage === 'vgg'),
   params: [
-    { key: 'v', name: '输入中心像素 v', meaning: '5×5 输入矩阵正中央 (2,2) 的像素值', effect: '同时影响 4 个相邻 2×2 卷积窗，一路传递至最终分类得分', watch: '所有矩阵高亮格数值与最终「甲 vs 乙」得分' },
-    { key: 'bigSide', name: '大网络末端边长', meaning: '展平前 512 通道特征图的边长（7×7 或 14×14）', effect: '边长翻倍时，展平长度变 4 倍，后续全连接权重立刻变 4 倍！', watch: '「大网络参数账」表中末端全连接权重数' },
+    { key: 'v', name: '输入中心像素 v', meaning: '5×5 输入矩阵正中央 (2,2) 的像素值', effect: '同时影响 4 个相邻 2×2 卷积窗，逐层传递至最终分类得分', watch: '顶部特征图实时得分与下方各层高亮格数值' },
+    { key: 'bigSide', name: '大网络末端边长', meaning: '展平前 512 通道特征图的边长（7、14 或 28）', effect: '特征图边长增加一倍，展平长度与后续全连接参数量增加至原来的四倍', watch: '「大网络参数账」表中末端全连接权重数' },
   ],
   draw: (s) => {
     let net = tinyCNN(s.v);
-    s._net = net;
+    rt(s).net = net;
     if (s.stage === 'conv') {
       let j = s.j - 1,
         x = floor(j / 4),
         y = j % 4,
         patch = net.tile(net.a, 5, x, y);
-      s._net.cur = { x, y, patch, out: net.z[j] };
+      rt(s).net.cur = { x, y, patch, out: net.z[j] };
       return (
         row(
           panel(
@@ -538,7 +602,7 @@ lesson('9-4', '一个完整的小型 CNN 前向传播', {
         x = floor(j / 2),
         y = j % 2,
         blk = net.tile(net.b, 4, 2 * x, 2 * y);
-      s._net.blk = blk;
+      rt(s).net.blk = blk;
       return (
         row(
           panel('4×4 ReLU 激活图（当前 2×2 池化块）', matrix(net.b, 4, 34, 16, 48, (i) => floor(i / 8) === x && floor((i % 4) / 2) === y), 260, 224),
@@ -584,20 +648,20 @@ lesson('9-4', '一个完整的小型 CNN 前向传播', {
           ['全连接层（输出 4096）', '4,096', `<b style="color:${red}">${fcW.toLocaleString()}</b>`],
         ],
         5,
-      ) + note(`展平维数 <b>${flatN.toLocaleString()}</b>`, `单层全连接权重高达 <b>${(fcW / 1e6).toFixed(1)} M</b>！`)
+      ) + note(`展平维数 <b>${flatN.toLocaleString()}</b>`, `单层全连接权重 <b>${(fcW / 1e6).toFixed(1)} M</b>`)
     );
   },
   narrate: (s) => {
-    let net = s._net;
+    let net = rt(s).net;
     if (s.stage === 'vgg') {
       let side = +s.bigSide,
         fcW = side * side * 512 * 4096;
-      return `<span class="warn">为什么必须靠池化先把特征图压小再接全连接？</span> 当末端边长为 <b>${side}</b> 时，单层全连接权重就高达 <b>${(fcW / 1e6).toFixed(1)} 百万</b>——边长翻倍（7→14），面积变 4 倍，全连接权重瞬间暴增 4 倍，远超前面全部卷积层之和！`;
+      return `<span class="warn">为何展平前需先用池化压缩特征图尺寸：</span> 当末端边长为 <b>${side}</b> 时，单层全连接权重达到 <b>${(fcW / 1e6).toFixed(1)} M</b>——特征图边长增加一倍（如 7→14），空间面积变为四倍，全连接层参数量随之增加至原来的四倍，远大于前面全部卷积层之和。`;
     }
-    return `当前输入中心值 <b>v = ${s.v}</b> 经完整 6 层前向传播：5×5 输入 → 4×4 卷积 → ReLU 截断负值 → 2×2 最大池化得 <b>[${net.c.join(', ')}]</b> → 全连接分类得 <b>甲=${net.scores[0]}、乙=${net.scores[1]}</b>（${net.scores[0] === net.scores[1] ? '两类平手' : net.scores[0] > net.scores[1] ? '类别甲胜出' : '类别乙胜出'}）。试着把 v 从 5 拖到 9 或 0，观察 1 个输入数字如何贯穿全网翻转分类结果！`;
+    return `当前输入中心像素 <b>v = ${s.v}</b> 经完整 6 层前向传播：5×5 输入 → 4×4 卷积 → ReLU 负值归零 → 2×2 最大池化得 <b>[${net.c.join(', ')}]</b> → 全连接分类得 <b>甲=${net.scores[0]}、乙=${net.scores[1]}</b>（${net.scores[0] === net.scores[1] ? '两类平手' : net.scores[0] > net.scores[1] ? '类别甲胜出' : '类别乙胜出'}）。调整 v 可观察单个像素改动如何逐层传递至最终得分。`;
   },
   calcDetail: (s) => {
-    let net = s._net;
+    let net = rt(s).net;
     return `<div class="calc">全链条快照（v=${s.v}）：展平向量 c = [${net.c.join(', ')}] → 甲 = ${net.c.map((x, i) => `${x}×(${net.wFc[0][i]})`).join(' + ')} = <b>${net.scores[0]}</b>；乙 = ${net.c.map((x, i) => `${x}×(${net.wFc[1][i]})`).join(' + ')} = <b>${net.scores[1]}</b>（整座小网络权重 = 卷积 4 + 全连接 8 = <b>12</b>）。</div>`;
   },
   formula: tex`\text{Input}\xrightarrow{\text{Conv}}\xrightarrow{\text{ReLU}}\xrightarrow{\text{MaxPool}}\xrightarrow{\text{Flatten}}\xrightarrow{\text{FC}}\text{Scores}`,
@@ -657,12 +721,12 @@ lesson('9-5', '激活函数与深层梯度消失', {
       hit: 'z',
     };
     let ds = acts.map(([, , f, g]) => g(f(s.z)));
-    s._act = { ds };
+    rt(s).act = { ds };
     return (
       row(
         ...[0, 1].map((i) =>
           panel(
-            i ? '② 一阶导数（反向传播局部斜率）' : '① 激活函数输出值',
+            i ? '一阶导数（反向传播局部斜率）' : '激活函数输出值',
             plot(
               acts.map(([, c, f, g, d]) => [seq(121, (j) => (i ? g(f(j / 10 - 6)) : f(j / 10 - 6))), c, d]),
               {
@@ -687,7 +751,7 @@ lesson('9-5', '激活函数与深层梯度消失', {
     );
   },
   narrate: (s) => {
-    let [dSig, dTanh, dRelu] = s._act.ds;
+    let [dSig, dTanh, dRelu] = rt(s).act.ds;
     if (abs(s.z) >= 3)
       return `<span class="warn">已进入红底饱和区（z = ${s.z}）！</span> Sigmoid 局部斜率仅 <b>${fix(dSig, 4)}</b>，Tanh 仅 <b>${fix(dTanh, 4)}</b> → 反向连乘 ${s.n} 层后梯度衰减到 <b>${(dSig ** s.n).toExponential(1)}</b>，浅层权重彻底收不到更新信号（<b>梯度消失</b>）！${s.z > 0 ? `而 ReLU 在正半轴斜率恒为 <b>1</b>，${s.n} 层连乘依然是 <span class="ok">1.0</span>！` : '注意负半轴 ReLU 输出和导数均为 0（神经元失活）。'}`;
     return `在 z = ${s.z} 处：即便在 Sigmoid 斜率最大的中心区附近（${fix(dSig, 4)} ≤ 0.25），连乘 ${s.n} 层后梯度也缩水到 <b>${(dSig ** s.n).toExponential(1)}</b>；${dRelu ? `而 ReLU 正半轴导数恒为 <b>1</b>，梯度无损直达浅层。` : '而在负半轴 ReLU 截断为 0。'}`;
@@ -703,22 +767,22 @@ lesson('9-6', 'ResNet 残差连接与 Bottleneck 瓶颈结构', {
   stars: 3,
   kind: 'flow',
   hint: '调节输入输出通道 C 与瓶颈中间通道 B，比较直接 3×3 与残差瓶颈的参数压缩比',
-  why: '按理说网络越深表达能力越强，但实验发现普通 CNN 堆到几十层后，连训练集准确率都反而变差了（网络退化），而且通道数涨到 256 后，一次普通 3×3 卷积就需要近 60 万参数！ResNet 用「跳跃连接 +x」和「1×1 瓶颈降维」两招同时破解了这两个世纪难题。',
+  why: '普通卷积网络堆叠到较深层数后，往往连训练误差也反而升高（网络退化），同时当通道数升至 256 以上时，直接做 3×3 卷积的参数开销非常可观。ResNet 结合「跳跃连接 +x」与「1×1 瓶颈降维」解决了这两类核心问题。',
   principle: [
-    'ResNet 的两大核心设计分工极其明确，缺一不可：',
+    'ResNet 的两项核心设计分工明确：',
     {
       ol: [
-        '<b>① 跳跃连接 y = F(x) + x（解决梯度消失与网络退化）</b>：反向求导时 <b>∂y/∂x = J_F(x) + I</b>，多出来的单位项 <b>+I</b> 像一条贯穿全网的高速公路，哪怕分支导数 J_F 很小，梯度也能直接顺着蓝线回传浅层！同时如果深层多余，网络只需把残差分支学成 F(x) = 0 就能实现<b>恒等映射 y = x</b>，保证深层网络至少不会比浅层更差！',
-        '<b>② Bottleneck 瓶颈结构（1×1 降维 → 3×3 卷积 → 1×1 升维）</b>：3×3 空间卷积参数按 <b>9C²</b> 平方暴涨；先用 1×1 卷积把 256 通道压窄到 64 通道（参数仅 256×64），在 64 通道上做廉价的 3×3 卷积（9×64²），再用 1×1 扩回 256 通道（64×256），总参数瞬间从 <b>589,824</b> 暴跌至 <b>69,632（省了 88%！）</b>，且输入输出通道数保持完全一致以便直接相加！',
+        '<b>跳跃连接 y = F(x) + x（缓解梯度消失与网络退化）</b>：反向求导得 <b>∂y/∂x = J_F(x) + I</b>，恒等项 <b>+I</b> 使误差梯度能够绕过残差分支直接回传浅层；当深层冗余时，网络只需学习 F(x) = 0 即可退化为恒等映射 y = x，避免深层精度劣于浅层。',
+        '<b>Bottleneck 瓶颈结构（1×1 降维 → 3×3 卷积 → 1×1 升维）</b>：3×3 空间卷积参数量按 <b>9C²</b> 增长；先用 1×1 卷积将 256 通道压缩至 64 通道（参数 256×64），再在 64 通道上做 3×3 卷积（9×64²），最后用 1×1 卷积恢复至 256 通道（64×256），总参数由 <b>589,824</b> 降至 <b>69,632（减少约 88%）</b>，同时保持输入输出通道数一致以便相加。',
       ],
     },
   ],
   guide:
-    '<b>上排方案 A</b> 是直接 3×3 卷积（9C² 权重）；<b>下排方案 B</b> 是 ResNet Bottleneck（灰色括号内是残差分支 F(x)，下方<b>蓝线是恒等映射跳跃连接 +x</b>）；最底部两条水平柱实时直观对比参数量占比与压缩倍数！',
+    '上排方案 A 为直接 3×3 卷积（9C² 权重）；下排方案 B 为 ResNet Bottleneck（灰色括号内为残差分支 F(x)，下方蓝线为恒等映射跳跃连接 +x）；底部两条水平柱实时对比两者的参数量与压缩比。',
   presets: [
-    { label: '经典 ResNet-50 瓶颈（C=256, B=64 → 压缩 8.5×！）', state: { c: 256, b: 64, side: '56' } },
-    { label: '反例验证：若不降维（C=256, B=256 → 反而更贵！）', state: { c: 256, b: 256, side: '56' } },
-    { label: '高维深层通道（C=512, B=128 → 压缩 8.5×）', state: { c: 512, b: 128, side: '28' } },
+    { label: '经典 ResNet-50 瓶颈（C=256, B=64）', state: { c: 256, b: 64, side: '56' } },
+    { label: '反例：不降维（C=256, B=256 更耗参数）', state: { c: 256, b: 256, side: '56' } },
+    { label: '深层高维通道（C=512, B=128）', state: { c: 512, b: 128, side: '28' } },
   ],
   controls: [
     range('c', '输入输出通道 C', 64, 512, 256, 64),
@@ -726,9 +790,9 @@ lesson('9-6', 'ResNet 残差连接与 Bottleneck 瓶颈结构', {
     choice('side', '特征图边长', '28|56|112', '56'),
   ],
   params: [
-    { key: 'c', name: '输入输出通道 C', meaning: '模块入口与出口的特征图通道数（一致才能做 y = F(x)+x）', effect: '直接 3×3 参数量按 9C² 迅速暴涨', watch: '方案 A 灰色柱长度与底部总参数量' },
-    { key: 'b', name: '中间瓶颈通道 B', meaning: '先用 1×1 卷积压缩到的低维通道数（常取 C/4）', effect: 'B 越小，3×3 核心卷积的 9B² 开销下降越猛；若 B=C 则完全丧失省参意义', watch: '方案 B 蓝色柱长度与压缩比倍数' },
-    { key: 'side', name: '特征图边长', meaning: '输入输出的空间宽高', effect: '边长翻倍时参数量不变，但乘加计算量（MACs）涨至 4 倍', watch: '底部「乘加计算量」数值变化' },
+    { key: 'c', name: '输入输出通道 C', meaning: '模块入口与出口的特征图通道数（一致才能做 y = F(x)+x）', effect: '直接 3×3 参数量按 9C² 随通道数平方增长', watch: '方案 A 灰色柱长度与底部总参数量' },
+    { key: 'b', name: '中间瓶颈通道 B', meaning: '先用 1×1 卷积压缩到的低维通道数（常取 C/4）', effect: 'B 越小，中间 3×3 卷积的 9B² 开销越低；若 B = C 则无压缩收益', watch: '方案 B 蓝色柱长度与压缩比倍数' },
+    { key: 'side', name: '特征图边长', meaning: '输入输出的空间宽高', effect: '边长翻倍时参数量不变，乘加计算量（MACs）增至 4 倍', watch: '底部「计算量」数值变化' },
   ],
   draw: (s) => {
     let c = s.c,
@@ -738,7 +802,7 @@ lesson('9-6', 'ResNet 残差连接与 Bottleneck 瓶颈结构', {
       p2 = 9 * b * b,
       bottle = 2 * p1 + p2,
       barMax = max(full, bottle);
-    s._rn = { c, b, full, p1, p2, bottle, ratio: full / bottle };
+    rt(s).rn = { c, b, full, p1, p2, bottle, ratio: full / bottle };
 
     let block = (x, y, k, u, v) => {
       let h = 25 + (42 * v) / 512;
@@ -817,10 +881,10 @@ lesson('9-6', 'ResNet 残差连接与 Bottleneck 瓶颈结构', {
     );
   },
   narrate: (s) => {
-    let { c, b, full, p1, p2, bottle, ratio } = s._rn;
+    let { c, b, full, p1, p2, bottle, ratio } = rt(s).rn;
     if (b >= c)
-      return `<span class="warn">不降维反而更耗参数！</span> 当中间通道 B = ${b} ≥ 输入通道 C = ${c} 时，中间 3×3 卷积没缩水，还多做了两次 1×1 卷积 → 总参数 ${bottle.toLocaleString()} 反超直接卷积的 ${full.toLocaleString()}（${fix((100 * bottle) / full, 1)}%）。把 B 降到 C/4 = ${max(16, c >> 2)} 体验真正的瓶颈威力！`;
-    return `<span class="ok">参数量狂降 ${fix(ratio)}×（仅占直接卷积的 ${fix((100 * bottle) / full, 1)}%）！</span> 把 ${c} 通道先用 1×1 压成 ${b} 通道（${p1.toLocaleString()} 权），中间 3×3 卷积只需 <b>${p2.toLocaleString()}</b> 权，再升回 ${c} 通道（${p1.toLocaleString()} 权），同时蓝色跳跃连接保证 ∂y/∂x = J_F + I，既防梯度消失又极省算力！`;
+      return `<span class="warn">不降维时参数量反而增加：</span> 当中间通道 B = ${b} ≥ 输入通道 C = ${c} 时，中间 3×3 卷积未缩减，还额外增加两次 1×1 卷积，总参数 ${bottle.toLocaleString()} 超过直接卷积的 ${full.toLocaleString()}（${fix((100 * bottle) / full, 1)}%）。将 B 设为 C/4 = ${max(16, c >> 2)} 可观察瓶颈压缩效果。`;
+    return `<span class="ok">参数量压缩至原来的 1/${fix(ratio)}（占比 ${fix((100 * bottle) / full, 1)}%）：</span> 先将 ${c} 通道经 1×1 降为 ${b} 通道（${p1.toLocaleString()} 权），再做 3×3 卷积（<b>${p2.toLocaleString()}</b> 权）并升回 ${c} 通道（${p1.toLocaleString()} 权），配合蓝色跳跃连接保证 ∂y/∂x = J_F + I，兼顾深层训练稳定性与计算效率。`;
   },
   formula: tex`y=F(x)+x,\qquad \frac{\partial y}{\partial x}=J_F(x)+I,\qquad N_{\rm bottle}=2CB+9B^2\ll 9C^2`,
   symbols: 'x 为输入，F(x) 为残差分支，I 为恒等映射贡献的单位矩阵；C 为输入输出通道数，B 为瓶颈压缩通道数。',
