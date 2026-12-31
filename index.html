@@ -20,8 +20,8 @@
         <button id="dict" class="search"><i data-icon="book"></i>术语词典</button>
         <button id="formulas" class="search"><i data-icon="sigma"></i>公式速查</button>
       </div>
-      <div class="progressbox" id="progressbox" title="在各节标题旁点击「标为已懂」即可记录学习进度">
-        <div class="progrow"><span>学习进度</span><b id="progtext">0 / 32</b></div>
+      <div class="progressbox" id="progressbox" title="在各节标题旁点击「标为已读」即可记录学习进度">
+        <div class="progrow"><span>学习进度</span><b id="progtext">0 / 37</b></div>
         <div class="progbar"><i id="progfill"></i></div>
       </div>
       <nav id="toc" aria-label="全书目录"></nav>
@@ -41,18 +41,16 @@
         <section id="start">
           <div class="eyebrow">DIGITAL IMAGE PROCESSING</div>
           <h1>图解数字图像处理</h1>
-          <p class="intro">从像素取样、直方图变换与空域卷积出发，直观看懂边缘分割、局部特征算子、二维傅里叶频谱、频域滤波振铃、图像复原与卷积神经网络。</p>
-          <p class="readguide">
-            全书按知识特点分为<b>现象观察</b>、<b>逐步计算</b>与<b>算法流程</b>三类：每节先讲清原理与全貌，再通过同源交互图、一键典型场景与实时因果解读建立直觉。带虚线的专业术语可直接点击查看课件定义。
-          </p>
-          <p class="starlegend" aria-label="重要程度说明">
-            <span><b class="stars s3">★★★</b> 核心重点</span>
-            <span><b class="stars s2">★★</b> 重要掌握</span>
-            <span><b class="stars s1">★</b> 直观拓展</span>
-          </p>
+          <p class="intro">给车牌照片去噪，得到的还是一幅图像。找出车牌的位置，得到的是一组坐标。读出车牌号码，才有了可供判断的文字信息。</p>
+          <ol class="levels">
+            <li><a href="#c3">图像处理</a><span>图像 → 图像</span></li>
+            <li><a href="#c4">图像分析</a><span>图像 → 区域或特征</span></li>
+            <li><a href="#c9">图像理解</a><span>特征 → 识别与判断</span></li>
+          </ol>
+          <p class="readguide">下面是一幅由单个余弦波生成的图像。蓝点的位置决定条纹的方向和疏密，波面的高度表示灰度。拖动蓝点，比较波峰和亮条纹的位置。</p>
           <div id="hero"></div>
           <div id="roadmap" class="roadmapbox">
-            <div class="ovhead"><b>全书知识结构关联图</b><span>点击任意模块直接跳转至对应章节或关键小节</span></div>
+            <div class="ovhead"><b>章节关系</b><span>选择章节开始阅读</span></div>
             <div id="roadmap-svg"></div>
           </div>
           <div class="jump">
@@ -84,6 +82,7 @@
     <script src="js/ch6.js"></script>
     <script src="js/ch7-8.js"></script>
     <script src="js/ch9.js"></script>
+    <script src="js/compression.js"></script>
     <script src="js/gloss.js"></script>
     <script src="js/app.js"></script>
   </body>

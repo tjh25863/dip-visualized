@@ -28,6 +28,14 @@ const blue = '#1d4ed8',
     `<text x="${x}" y="${y}" fill="${c}" font-family="${font}" font-size="${z}" text-anchor="${anchor}" dominant-baseline="central" ${extra}>${esc(t)}</text>`,
   pillTxt = (x, y, t, c = ink, z = 13, anchor = 'middle', font = sans, extra = '') =>
     txt(x, y, t, c, z, anchor, font, `class="halo" ${extra}`),
+  tagPill = (x, y, t, c = ink, bg = '#ffffffeb', stroke = '#cbd5e1', z = 11, anchor = 'middle', font = sans) => {
+    const str = String(t),
+      tw = [...str].reduce((n, ch) => n + (ch.charCodeAt(0) > 127 ? z : z * 0.62), 0),
+      pw = tw + 12,
+      ph = z + 7,
+      rx = anchor === 'start' ? x : anchor === 'end' ? x - pw : x - pw / 2;
+    return box(rx, y - ph / 2, pw, ph, bg, stroke, 0.9, 3) + txt(rx + pw / 2, y, str, c, z, 'middle', font, 'font-weight="600"');
+  },
   legend = (items, x = 44, y = 11, gap = 78) =>
     items
       .map(
@@ -66,7 +74,7 @@ const blue = '#1d4ed8',
     svg(
       w,
       h + 34,
-      txt(w / 2, 15, label, ink, 15, 'middle', sans, 'font-weight="600"') +
+      txt(w / 2, 15, label, ink, min(16, (w-12) / max(1, Array.from(label).reduce((n,c)=>n+(c.charCodeAt(0)<128 ? .58 : 1),0))), 'middle', sans, 'font-weight="600"') +
         `<g transform="translate(0,34)">${content}</g>`,
       label,
     ),
@@ -157,7 +165,7 @@ function knowledgeMapSvg() {
       (sub ? txt(x + w / 2, y + h * 0.74, sub, gray, 10.5, 'middle', sans) : '') +
       `</g></a>`;
     let g =
-      mNode(75, 10, 190, 44, '#c1', '数字图像基础 f(x, y)', '第 1 章 · 取样/量化/距离/邻接', pale, blue, blue) +
+      mNode(75, 10, 190, 44, '#c1', '数字图像与视觉基础', '第 1 章 · 取样/量化/视觉/颜色', pale, blue, blue) +
       path([[170, 54], [170, 72], [85, 72]], gray, 1.3) +
       path([[170, 72], [255, 72]], gray, 1.3) +
       dotAt(170, 72, 3, gray) +
@@ -165,17 +173,17 @@ function knowledgeMapSvg() {
       arrow(255, 72, 255, 86, gray, 1.3, 5) +
       // Spatial vs Frequency headers
       box(14, 88, 142, 26, '#f1f5f9', '#cbd5e1', 1, 4) +
-      txt(85, 101, '空间域（像素直接运算）', ink, 11.5, 'middle', sans, 'font-weight="600"') +
+      txt(85, 101, '空间域（像素运算）', ink, 11.5, 'middle', sans, 'font-weight="600"') +
       box(184, 88, 142, 26, '#f1f5f9', '#cbd5e1', 1, 4) +
-      txt(255, 101, '频率域（频谱变换运算）', ink, 11.5, 'middle', sans, 'font-weight="600"') +
+      txt(255, 101, '频率域（变换运算）', ink, 11.5, 'middle', sans, 'font-weight="600"') +
       arrow(85, 114, 85, 130, gray, 1.2, 5) +
       arrow(255, 114, 255, 130, gray, 1.2, 5) +
-      mNode(14, 132, 142, 46, '#c2', '点运算与直方图', '第 2 章 · 均衡化/规定化', white, '#94a3b8') +
+      mNode(14, 132, 142, 46, '#c2', '直方图与灰度变换', '第 2 章 · 均衡化/规定化', white, '#94a3b8') +
       mNode(184, 132, 142, 46, '#c6', '二维傅里叶变换', '第 6 章 · 频谱/相位/尺度', white, '#94a3b8') +
       arrow(85, 178, 85, 198, gray, 1.2, 5) +
       arrow(255, 178, 255, 198, gray, 1.2, 5) +
-      mNode(14, 200, 142, 46, '#c3', '邻域滤波与卷积', '第 3 章 · 平滑/锐化模板', white, blue, blue) +
-      mNode(184, 200, 142, 46, '#c7', '频域低通与高通', '第 7 章 · 滤波流程/振铃', white, blue, blue) +
+      mNode(14, 200, 142, 46, '#c3', '空域滤波与卷积', '第 3 章 · 平滑/模板卷积', white, blue, blue) +
+      mNode(184, 200, 142, 46, '#c7', '频域图像增强', '第 7 章 · 低通/振铃/高通', white, blue, blue) +
       // Convolution theorem bridge
       line(156, 223, 184, 223, amber, 1.6, '4 2') +
       `<a href="#s6-3" class="kmap-node"><g>${box(122, 256, 96, 26, lemon, amber, 1.2, 12)}${txt(170, 269, '6.3 卷积定理', amber, 11, 'middle', sans, 'font-weight="600"')}</g></a>` +
@@ -183,17 +191,19 @@ function knowledgeMapSvg() {
       arrow(85, 246, 85, 294, gray, 1.2, 5) +
       arrow(255, 246, 255, 294, gray, 1.2, 5) +
       mNode(14, 296, 142, 46, '#c4', '边缘检测与分割', '第 4 章 · Sobel/Otsu/水平集', white, '#94a3b8') +
-      mNode(184, 296, 142, 46, '#c8', '图像退化与复原', '第 8 章 · 陷波/自适应中值', white, '#94a3b8') +
+      mNode(184, 296, 142, 46, '#c8', '图像复原', '第 8 章 · 陷波/自适应/阿尔法', white, '#94a3b8') +
       arrow(85, 342, 85, 362, gray, 1.2, 5) +
-      mNode(14, 364, 142, 46, '#c5', '局部特征算子', '第 5 章 · LBP / HOG / Haar', white, '#94a3b8') +
+      mNode(14, 364, 142, 46, '#c5', '图像特征提取', '第 5 章 · LBP / HOG / Haar', white, '#94a3b8') +
       arrow(85, 410, 85, 430, gray, 1.2, 5) +
-      mNode(14, 432, 312, 44, '#c9', '深度卷积神经网络（CNN 与 ResNet）', '第 9 章 · 感受野 / 卷积尺寸 / 多通道 / 残差瓶颈', mint, green, green);
-    return svg(340, 486, g, '全书知识结构关联图');
+      mNode(14, 432, 312, 44, '#c9', '卷积神经网络（CNN 与 ResNet）', '第 9 章 · 感受野 / 卷积尺寸 / 多通道 / 残差瓶颈', mint, green, green) +
+      line(24, 492, 316, 492, grid, 1, '4 3') +
+      mNode(14, 504, 312, 44, '#c10', '图像压缩（无损与有损编码）', '第 10 章 · 哈夫曼 / 算术 / 行程 / LZW / 预测 / JPEG', '#f8fafc', '#94a3b8');
+    return svg(340, 560, g, '全书章节关系图');
   }
 
   let g =
     // Root: Digital Image
-    node(308, 12, 224, 46, '#c1', '数字图像基础 f(x, y)', '第 1 章 · 取样 / 量化 / 距离 / 邻接', pale, blue, blue) +
+    node(308, 12, 224, 46, '#c1', '数字图像与视觉基础', '第 1 章 · 取样 / 量化 / 视觉 / 颜色', pale, blue, blue) +
     // Orthogonal split to Spatial (left) and Frequency (right)
     path([[420, 58], [420, 76], [206, 76]], gray, 1.4) +
     path([[420, 76], [646, 76]], gray, 1.4) +
@@ -211,8 +221,8 @@ function knowledgeMapSvg() {
     dotAt(206, 138, 3, gray) +
     arrow(94, 138, 94, 154, gray, 1.3, 5) +
     arrow(286, 138, 286, 154, gray, 1.3, 5) +
-    node(14, 156, 160, 48, '#c2', '点运算与直方图', '第 2 章 · 均衡化 / 规定化', white, '#94a3b8') +
-    node(204, 156, 164, 48, '#c3', '邻域滤波与卷积', '第 3 章 · 平滑 / 锐化模板', white, blue, blue) +
+    node(14, 156, 160, 48, '#c2', '直方图与灰度变换', '第 2 章 · 均衡化 / 规定化', white, '#94a3b8') +
+    node(204, 156, 164, 48, '#c3', '空域滤波与卷积', '第 3 章 · 平滑 / 模板卷积', white, blue, blue) +
     // Frequency sub-split: 2D FFT vs Freq Filtering
     path([[646, 122], [646, 138], [566, 138]], gray, 1.3) +
     path([[646, 138], [736, 138]], gray, 1.3) +
@@ -220,10 +230,10 @@ function knowledgeMapSvg() {
     arrow(566, 138, 566, 154, gray, 1.3, 5) +
     arrow(736, 138, 736, 154, gray, 1.3, 5) +
     node(490, 156, 152, 48, '#c6', '二维傅里叶变换', '第 6 章 · 频谱 / 相位 / 尺度', white, '#94a3b8') +
-    node(658, 156, 168, 48, '#c7', '频率域滤波与振铃', '第 7 章 · 流程 / 低通 / 高通', white, blue, blue) +
+    node(658, 156, 168, 48, '#c7', '频域图像增强', '第 7 章 · 流程 / 低通 / 高通', white, blue, blue) +
     // Convolution Theorem Bridge (3 <-> 6.3 <-> 7)
     path([[368, 180], [386, 180]], amber, 1.6, 'none', '4 2') +
-    `<a href="#s6-3" class="kmap-node"><g>${box(386, 162, 88, 36, lemon, amber, 1.4, 18)}${txt(430, 175, '卷积定理', amber, 12, 'middle', sans, 'font-weight="700"')}${txt(430, 190, '6.3 桥梁', amber, 10, 'middle', mono)}</g></a>` +
+    `<a href="#s6-3" class="kmap-node"><g>${box(386, 162, 88, 36, lemon, amber, 1.4, 18)}${txt(430, 175, '卷积定理', amber, 12, 'middle', sans, 'font-weight="700"')}${txt(430, 190, '6.3', amber, 10, 'middle', mono)}</g></a>` +
     path([[474, 180], [488, 180]], amber, 1.6, 'none', '4 2') +
     path([[642, 180], [656, 180]], gray, 1.3) +
     arrow(650, 180, 658, 180, gray, 1.3, 5) +
@@ -233,17 +243,19 @@ function knowledgeMapSvg() {
     // From Ch4 to Ch5 (left) and Ch9 (center-right)
     path([[196, 249], [180, 249]], gray, 1.3) +
     arrow(186, 249, 174, 249, gray, 1.3, 5) +
-    node(14, 226, 160, 46, '#c5', '局部特征提取算子', '第 5 章 · LBP / HOG / Haar', white, '#94a3b8') +
+    node(14, 226, 160, 46, '#c5', '图像特征提取', '第 5 章 · LBP / HOG / Haar', white, '#94a3b8') +
     path([[376, 249], [412, 249]], green, 1.4) +
     arrow(404, 249, 418, 249, green, 1.4, 5) +
-    node(418, 226, 208, 46, '#c9', '深度神经网络与 CNN', '第 9 章 · 多通道 / 池化 / ResNet', mint, green, green) +
+    node(418, 226, 208, 46, '#c9', '卷积神经网络', '第 9 章 · 多通道 / 池化 / ResNet', mint, green, green) +
     // Restoration from Ch7 (and dashed link from Ch3 spatial order filters)
     arrow(742, 204, 742, 224, gray, 1.3, 5) +
-    node(658, 226, 168, 46, '#c8', '图像退化与复原', '第 8 章 · 陷波 / 自适应中值', white, '#94a3b8') +
+    node(658, 226, 168, 46, '#c8', '图像复原', '第 8 章 · 陷波 / 自适应 / 阿尔法', white, '#94a3b8') +
     // Subtle link from Ch2 histogram to Ch4 Otsu
     path([[94, 204], [94, 214], [240, 214], [240, 224]], '#94a3b8', 1, 'none', '3 3');
 
-  return svg(840, 284, g, '全书知识结构关联图');
+  g += arrow(532, 35, 573, 35, gray, 1.3, 5) +
+    node(575, 12, 222, 46, '#c10', '图像压缩', '第 10 章 · 哈夫曼 / LZW / 预测 / JPEG');
+  return svg(840, 284, g, '全书章节关系图');
 }
 
 function matrix(a, n, x, y, s, mark = () => false, fmt = (v) => (typeof v === 'number' ? fix(v, 2) : v)) {
@@ -323,9 +335,7 @@ function plot(
   });
   for (let [val, c = gray, lbl = '', d = '3 3'] of hlines) {
     if (val < l || val > hig) continue;
-    t +=
-      line(x, Y(val), w - 14, Y(val), c, 1.1, d) +
-      (lbl ? pillTxt(w - 16, Y(val) - 7, lbl, c, 10.5, 'end', mono) : '');
+    t += line(x, Y(val), w - 14, Y(val), c, 1.1, d);
   }
   let y0 = Y(clamp(0, l, hig));
   t += line(x, y, x, y + hh, gray, 1) + line(x, y0, w - 14, y0, gray, 1);
@@ -359,6 +369,10 @@ function plot(
       );
     if (probe >= 0 && probe < n) t += dotAt(X(probe), Y(a[probe]), 4, c, white, 1);
   }
+  for (let [val, c = gray, lbl = ''] of hlines) {
+    if (val < l || val > hig || !lbl) continue;
+    t += pillTxt(w - 16, max(y + 10, Y(val) - 8), lbl, c, 10.5, 'end', mono);
+  }
   for (let [idx, c = green, lbl = '', d = '4 3', pos = 'top'] of vlines) {
     t +=
       line(X(idx), y, X(idx), y + hh, c, 1.4, d) +
@@ -371,19 +385,18 @@ function plot(
     if (legendAlign === 'left') {
       let cur = x + 8;
       for (let [lbl, c, d = ''] of legendItems) {
-        let tw = [...lbl].reduce((s, ch) => s + (ch.charCodeAt(0) > 127 ? 11.5 : 6.5), 0);
+        let tw = [...lbl].reduce((s, ch) => s + (ch.charCodeAt(0) > 127 ? 12 : 6.8), 0);
         t += line(cur, y + 9, cur + 14, y + 9, c, 2, d);
         t += pillTxt(cur + 18, y + 9, lbl, ink, 11, 'start');
         cur += tw + 26;
       }
     } else {
-      let cur = w - 16;
+      let cur = w - 18;
       for (let [lbl, c, d = ''] of legendItems.slice().reverse()) {
-        let tw = [...lbl].reduce((s, ch) => s + (ch.charCodeAt(0) > 127 ? 11.5 : 6.5), 0);
-        cur -= tw;
-        t += pillTxt(cur, y + 9, lbl, ink, 11, 'start');
-        t += line(cur - 18, y + 9, cur - 4, y + 9, c, 2, d);
-        cur -= 24;
+        let tw = [...lbl].reduce((s, ch) => s + (ch.charCodeAt(0) > 127 ? 12.2 : 6.8), 0);
+        t += pillTxt(cur, y + 9, lbl, ink, 11, 'end');
+        t += line(cur - tw - 18, y + 9, cur - tw - 4, y + 9, c, 2, d);
+        cur -= tw + 26;
       }
     }
   }

@@ -2,18 +2,10 @@
 let checks = 0,
   passed = 0;
 function check(name, expected, actual, tolerance = 1e-9) {
-  let ok =
-    typeof actual === 'number'
-      ? abs(actual - expected) <= tolerance
-      : JSON.stringify(actual) === JSON.stringify(expected);
+  let ok = typeof actual === 'number' ? abs(actual - expected) <= tolerance : JSON.stringify(actual) === JSON.stringify(expected);
   checks++;
   passed += +ok;
-  const format = (v) =>
-    typeof v === 'number' && v !== 0 && abs(v) < 1e-6
-      ? v.toExponential(2)
-      : Array.isArray(v)
-        ? v.join(' ')
-        : v;
+  const format = (v) => (typeof v === 'number' && v !== 0 && abs(v) < 1e-6 ? v.toExponential(2) : Array.isArray(v) ? v.join(' ') : v);
   $('tbody').insertAdjacentHTML(
     'beforeend',
     `<tr class="${ok ? '' : 'fail'}"><td>${name}</td><td>${format(expected)}</td><td>${format(actual)}</td><td>${ok ? '通过' : '失败'}</td></tr>`,
@@ -90,7 +82,11 @@ check('Otsu 等价最优区间上界 [1, 4]', [1, 4], [otsu([1, 2, 0, 0, 0, 1, 2
   let ramp = seq(81, (i) => round(34 + 180 * clamp((i - 40 + 9) / 18, 0, 1))),
     d1 = ramp.map((v, i) => (ramp[i + 1] ?? v) - v),
     d2 = d1.map((v, i) => v - (d1[i - 1] ?? v));
-  check('斜坡边缘内部二阶导恒为 0', true, d2.slice(33, 48).every((v) => v === 0));
+  check(
+    '斜坡边缘内部二阶导恒为 0',
+    true,
+    d2.slice(33, 48).every((v) => v === 0),
+  );
   check('斜坡起点二阶导为正峰', true, d2[31] > 0);
   check('斜坡终点二阶导为负峰', true, d2[49] < 0);
 }
@@ -116,12 +112,7 @@ const rand = rng(73),
   delta = (x, y) => max(...x.map((v, i) => abs(v - y[i])));
 check('直流值与均值', mean(a), f[0][0] / a.length);
 check('FFT 逆变换的最大误差', 0, delta(a, inverse(f)), 1e-8);
-check(
-  '循环平移的幅度差',
-  0,
-  delta(amp(f), amp(fft2(raster((x, y) => a[x * N + ((y + 5) % N)])))) / a.length,
-  1e-8,
-);
+check('循环平移的幅度差', 0, delta(amp(f), amp(fft2(raster((x, y) => a[x * N + ((y + 5) % N)])))) / a.length, 1e-8);
 check('幅相重建的最大误差', 0, delta(a, hybrid(f, f, '原样')), 1e-8);
 for (let key of ['高斯', 'Sobel', '拉普拉斯']) {
   let k = kernels[key],
@@ -133,7 +124,16 @@ for (let key of ['高斯', 'Sobel', '拉普拉斯']) {
     r90 = rotShape('实心矩形', 90, 10, 40),
     s0 = amp(fft2(r0)),
     s90 = amp(fft2(r90));
-  check('频谱旋转 90° 与转置一致', 0, delta(s0, raster((x, y) => s90[y * N + x])) / (N * N), 1e-6);
+  check(
+    '频谱旋转 90° 与转置一致',
+    0,
+    delta(
+      s0,
+      raster((x, y) => s90[y * N + x]),
+    ) /
+      (N * N),
+    1e-6,
+  );
   let widthCount = (w) => seq(N, (j) => +(rotShape('实心矩形', 0, w, 40)[64 * N + j] > 100)).reduce((x, y) => x + y, 0);
   check('矩形实测像素宽精确无 +1 偏差', [8, 16, 32], [widthCount(8), widthCount(16), widthCount(32)]);
   let lobeOf = (w) => {
@@ -154,7 +154,13 @@ check('自适应中值脉冲中心替换', 55, adapt(pulse, 2, 2, 5, 5).at(-1).o
 check(
   '自适应中值平坦区扩窗至上限',
   7,
-  adapt(seq(49, () => 85), 3, 3, 7, 7).at(-1).w,
+  adapt(
+    seq(49, () => 85),
+    3,
+    3,
+    7,
+    7,
+  ).at(-1).w,
 );
 check('阿尔法均值 d=0 退化为算术均值', 108.1111111111, alphaTrim([0, 92, 98, 100, 102, 104, 108, 114, 255], 0), 1e-6);
 check('阿尔法均值 d=4 剔除极端值', 102.4, alphaTrim([0, 92, 98, 100, 102, 104, 108, 114, 255], 4), 1e-6);
@@ -169,15 +175,28 @@ check('小型 CNN 前向传播 (v=5 → 甲3 乙1)', [3, 1], tinyCNN(5).scores);
 check('小型 CNN 修改中心像素 (v=0 → 乙4反超甲-1)', [-1, 4], tinyCNN(0).scores);
 check('小型 CNN 修改中心像素 (v=9 → 甲11大胜)', [11, -3], tinyCNN(9).scores);
 
-// 7. 教材结构完整性、隐私安全与 v2.1 教学回归校验
+// 7. 教材结构完整性、隐私安全与回归校验
 const mainLessons = lessons.filter((l) => l.ch && !l.collapsed);
-check('全书正式小节数 = 32', 32, mainLessons.length);
-check('全部正式小节均具备实时现象解读 narrate', true, mainLessons.every((l) => typeof l.narrate === 'function'));
-check('全部正式小节均具备核心原理讲解', true, mainLessons.every((l) => !!l.principle));
-check('全部术语指向有效小节编号', true, Object.values(gloss).every(([id]) => lessons.some((l) => l.rawId === id)));
+check('全书正式小节数 = 37', 37, mainLessons.length);
+check(
+  '全部正式小节均具备实时现象解读 narrate',
+  true,
+  mainLessons.every((l) => typeof l.narrate === 'function'),
+);
+check(
+  '全部正式小节均具备核心原理讲解',
+  true,
+  mainLessons.every((l) => !!l.principle),
+);
+check(
+  '全部术语指向有效小节编号',
+  true,
+  Object.values(gloss).every(([id]) => lessons.some((l) => l.rawId === id)),
+);
 check('已消除 6.4 术语混淆（不含「旋转不变性」）', false, '旋转不变性' in gloss);
+check('已移除非课件考点「混合邻接」', false, '混合邻接' in gloss);
 
-// 回归测试 v2.1 P0 隐私：导入本地图片后，state 中不存像素缓存，且分享链接长度受控且不含像素数组
+// 回归测试隐私：导入本地图片后，state 中不存像素缓存，且分享链接长度受控且不含像素数组
 {
   const synth = raster((x, y) => (y < 64 ? 38 : 213));
   for (let name of pics) if (!imgs[name]) imgs[name] = synth;
@@ -185,7 +204,7 @@ check('已消除 6.4 术语混淆（不含「旋转不变性」）', false, '旋
   const oldSource = source;
   source = '本地图片';
   revision++;
-  const privacyTargets = ['3-1', '3-3', '8-2', '4-1', '5-2', '7-2'];
+  const privacyTargets = ['3-1', '10-5', '8-2', '8-3', '4-1', '5-2', '7-2'];
   let allCleanState = true,
     maxUrlLen = 0,
     leaksLocal = false;
@@ -194,8 +213,7 @@ check('已消除 6.4 术语混淆（不含「旋转不变性」）', false, '旋
     if (!l) continue;
     l.draw(l.state);
     l.narrate?.(l.state);
-    if (Object.keys(l.state).some((k) => k.startsWith('_') || (Array.isArray(l.state[k]) && l.state[k].length > 16)))
-      allCleanState = false;
+    if (Object.keys(l.state).some((k) => k.startsWith('_') || (Array.isArray(l.state[k]) && l.state[k].length > 16))) allCleanState = false;
     let payload = (() => {
       const base = l.init(),
         clean = {};
@@ -223,12 +241,12 @@ check('已消除 6.4 术语混淆（不含「旋转不变性」）', false, '旋
 // 回归测试 v2.1 P0 知识错误：3.1 高斯+中值不称线性；7.3 高斯 D0=28 不打印 "-0.004 ≥ 0"；HOG 阶段 3 延续阶段 2 实数据
 {
   const l31 = lessons.find((x) => x.rawId === '3-1');
-  const s31 = Object.assign(l31.init(), { view: '单算法解剖', type: '高斯', p: 20, w: '3', kind: '中值' });
+  const s31 = Object.assign(l31.init(), { view: '单个滤波器', type: '高斯', p: 20, w: '3', kind: '中值' });
   l31.draw(s31);
   const txt31 = l31.narrate(s31);
   check('3.1 高斯+中值正确标明非线性排序而非线性平均', true, txt31.includes('非线性') && !txt31.includes('线性中值'));
 
-  const s31clean = Object.assign(l31.init(), { view: '单算法解剖', type: '无', p: 0, w: '5', kind: '中值' });
+  const s31clean = Object.assign(l31.init(), { view: '单个滤波器', type: '无', p: 0, w: '5', kind: '中值' });
   l31.draw(s31clean);
   const txt31clean = l31.narrate(s31clean);
   check('3.1 无噪声+中值不误称为线性平均成斜坡', true, txt31clean.includes('非线性') && !txt31clean.includes('把亮暗两侧按权平均'));
@@ -253,6 +271,175 @@ check('已消除 6.4 术语混淆（不含「旋转不变性」）', false, '旋
   check('5.2 HOG 阶段 3 直接复用阶段 2 的 Cell 1 直方图', pa.cellFull[pa.bin], pa.rawBlock[pa.bin], 1e-9);
   const s52big = Object.assign(l52.init(), { stage: '3', win: '256 × 128', stride: '8', bins: '12' });
   check('5.2 顶部全景图随参数实时更新为 22320 维', true, l52.overview(s52big).includes('22320'));
+}
+
+// Course examples and interactive explanations
+{
+  const section = (id) => lessons.find((l) => l.rawId === id);
+  const run = (id, props = {}) => {
+    const l = section(id),
+      state = Object.assign(l.init(), props);
+    l.draw(state);
+    return { data: rt(state), message: l.narrate(state), state };
+  };
+  check('章节数', 10, chapters.length);
+  check(
+    '每个控件都有含义和观察位置',
+    true,
+    lessons.every((l) => l.controls.every((c) => l.params?.some((p) => c.key === p.key && p.meaning && p.effect && p.watch))),
+  );
+  // 1.4 马赫带侧抑制边界过冲与下冲
+  {
+    const m = machProfile(6, 0.7);
+    check('马赫带亮侧边界出现过冲', true, m.perc[20] > m.phys[20]);
+    check('马赫带暗侧边界出现下冲', true, m.perc[19] < m.phys[19]);
+  }
+  // 4.3 合并后的水平集两种模式均可正常渲染
+  check('4.3 零水平集分裂为 2 条轮廓', 2, run('4-3', { view: '零水平集与轮廓分裂', t: 70 }).data.lv.splitCount);
+  check(
+    '4.3 光照不均下 LCV 误分少于 CV',
+    true,
+    (() => {
+      const [cvErr, lcvErr] = run('4-3', { view: 'CV 与 LCV 区域拟合', a: 140, iter: 6 }).data.misclassified;
+      return lcvErr < cvErr;
+    })(),
+  );
+  // 8.3 修正阿尔法均值与 10.3 RLC / LZW 课件算例
+  {
+    const r83 = run('8-3', { w: '3', d: 4, gp: 18, sp: 12 });
+    check('8.3 修正阿尔法均值 d=4 保留 5 项', 5, r83.data.at.kept.length);
+  }
+  {
+    const rlc = encodeRlc(rlcRow, 3);
+    check('课件 RLC 3 位行程总比特数', 77, rlc.encBits);
+    check('课件 RLC 3 位行程偶对数（8 拆为 7+1）', 7, rlc.runs.length);
+    const lzw = lzwTrace('ABBABABAC');
+    check('课件 LZW 编码输出 011362', [0, 1, 1, 3, 6, 2], lzw.codes);
+  }
+  check(
+    '图像重排保留灰度统计量',
+    true,
+    run('2-1', { gain: 1, bias: 0, p: 100 }).data.dist.every((v, _, a) => v.every((n, j) => abs(n - a[0][j]) < 1e-8)),
+  );
+  const auto = run('4-2');
+  check('自动阈值与控件一致', auto.data.ot.best, auto.state.t);
+  check('双圆阈值平台', [77, 162], [auto.data.ot.bestMin, auto.data.ot.bestMax]);
+  check('双圆 t=120 误分数', 0, run('4-2', { mode: '手动', t: 120 }).data.ot.miss);
+  check('双圆 t=55 出现误分', true, run('4-2', { mode: '手动', t: 55 }).data.ot.miss > 0);
+  const one = run('5-2', { stage: '1', count: 1 });
+  check('HOG 第一票只计 50', 50, sum(one.data.hog.cellCur));
+  check('HOG 第一票未显示下一票结果', false, one.message.includes('80'));
+  check('HOG 零梯度跳过', 0, sum(run('5-2', { stage: '1', count: 1, bottom: 20, right: 10 }).data.hog.cellCur));
+  check('高频加强初始模式', '高频加强', section('7-4').init().mode);
+  check('三层 3×3 卷积的感受野', 7, run('9-1').data.rf.areas[0][2]);
+  check('卷积、池化、卷积的感受野', 8, run('9-1', { pool: '2 × 2 池化' }).data.rf.areas[0][2]);
+  const h = huffmanExample(7, 1);
+  check(
+    '课件哈夫曼码字',
+    ['0100', '1', '00011', '0101', '001', '011', '00010', '0000'],
+    h.leaves.map((n) => n.code),
+  );
+  check('哈夫曼平均码长', 2.58, h.rate);
+  check('信息熵取两位小数', 2.53, fix(h.entropy));
+  check(
+    '算术编码 eoiu',
+    [
+      [0.2, 0.5],
+      [0.38, 0.44],
+      [0.41, 0.416],
+      [0.4148, 0.416],
+    ],
+    arithmeticTrace('eoiu').map((x) => [x.lo, x.hi]),
+  );
+  check(
+    '二阶预测残差',
+    [-5, -6, -11, -23, -18, -7, 19],
+    predictRow(1).map((x) => x.residual),
+  );
+  check(
+    '无损预测还原原值',
+    true,
+    predictRow(1).every((x) => x.value === x.v),
+  );
+  check('有损预测使用前两项重建值', predictRow(8)[0].value, predictRow(8)[1].b);
+  const constant = transformBlock(Array(64).fill(150), 1);
+  check('常量块直流分量', 176, constant.coeff[0]);
+  check(
+    '常量块交流系数为零',
+    true,
+    constant.codes.slice(1).every((x) => x === 0),
+  );
+  check(
+    '常量块反变换',
+    true,
+    constant.restored.every((x) => x === 150),
+  );
+  check(
+    '每节都有明确星级',
+    true,
+    mainLessons.every((l) => [1, 2, 3].includes(l.stars)),
+  );
+  check(
+    '每章至少有一个三星小节',
+    true,
+    chapters.every((_, i) => mainLessons.some((l) => l.ch === i + 1 && l.stars === 3)),
+  );
+  check('4.3 从曲面演化开始', '零水平集与轮廓分裂', section('4-3').init().view);
+  check('大津法平台两端统计量相等', run('4-2', { mode: '手动', t: 77 }).data.ot.n, run('4-2', { mode: '手动', t: 162 }).data.ot.n);
+  const mid = run('4-2', { mode: '手动', t: 72 }).data.ot;
+  check('t=72 两组都有像素，类间方差小于最优值', true, mid.n > 0 && mid.n < mid.size && mid.b < mid.bOpt);
+  const demo = section('5-2'),
+    state = demo.init();
+  const steps = seq(10, () => {
+    demo.play(state, 1);
+    demo.draw(state);
+    return rt(state).hog;
+  });
+  check(
+    'HOG 第 6 至 8 步同一桶的票数',
+    [50, 80, 144],
+    steps.slice(5, 8).map((p) => p.cellCur[p.bin]),
+  );
+  check(
+    'HOG 第 8 步参与累加的像素',
+    [1, 2, 21, 26, 31, 36, 60],
+    steps[7].votesInBin.map((v) => v.pixel),
+  );
+  check('HOG 第 9 步保留第 8 步直方图', steps[7].cellCur, steps[8].rawBlock.slice(0, 9));
+  check('HOG 第 10 步保留归一化后的值', steps[8].unitBlock[2], steps[9].unitBlock[2]);
+  check('HOG 第 10 步停止', true, demo.finished(state));
+  check('行频率 4 的条纹间距为 32 像素', 32, run('6-1', { u: 4, v: 0 }).data.ft.period);
+  for (const w of [3, 5]) {
+    const a = cachedAlpha(18, 12, w);
+    check(
+      `${w}×${w} 全部裁剪量与直接排序一致`,
+      true,
+      a.outputs.every((out, i) =>
+        [0, 999, 5000, 16383].every((j) => abs(out[j] - alphaTrim(windowAt(a.mixed, floor(j / N), j % N, w), 2 * i)) < 1e-8),
+      ),
+    );
+    check(`${w}×${w} 误差最低点使用当前原图`, min(...a.errors), mse(a.orig, a.outputs[a.best[0] / 2]));
+  }
+  for (const k of ['2', '3', '5']) {
+    const mc = run('9-3', { k }).data.mc;
+    check(
+      `${k}×${k} 窗口与核切片尺寸一致`,
+      true,
+      mc.patches.every((p, i) => p.length === k * k && mc.kSlices[i].length === k * k),
+    );
+    check(`${k}×${k} RGB 卷积参数量`, k * k * 3 * 16, mc.params);
+  }
+  check('2×2 最大池化逐通道取值', [6, 4, 5], run('9-3', { k: '2', kind: '最大池化' }).data.mc.chSums);
+  check('2×2 平均池化逐通道取值', [4, 2.5, 2.75], run('9-3', { k: '2', kind: '平均池化' }).data.mc.chSums);
+  check('影响中心像素的四个窗口分别落入四个池化块', [0, 1, 2, 3], [5, 6, 9, 10].map(poolIndex));
+  check('行程编码不显示播放器', false, section('10-3').canPlay(section('10-3').init()));
+  check('LZW 播放从第 1 步开始', 1, section('10-3').init().step);
+  const uniform = run('10-5', { qmode: '均匀步长', q: 4, u: 1, v: 0 });
+  check('均匀量化时所有系数使用同一步长', true, uniform.data.block.qTable.every((x) => x === 4) && uniform.message.includes('步长都是 4'));
+  check('DCT (1,0) 水平条纹', true, uniform.message.includes('水平条纹'));
+  check('DCT (0,1) 竖直条纹', true, run('10-5', { u: 0, v: 1 }).message.includes('竖直条纹'));
+  const gradient = seq(64, (i) => i * 3);
+  check('非恒定块细量化重建误差', true, mse(gradient, transformBlock(gradient, 1).restored) < 1);
 }
 
 $('#result').textContent = `${passed} / ${checks} 项通过。浮点变换允许 10⁻⁸ 的绝对误差。`;

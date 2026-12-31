@@ -64,25 +64,13 @@ function sharePayload(l) {
     if (typeof b === 'number' && Number.isFinite(v)) clean[k] = v;
     else if (typeof b === 'string' && typeof v === 'string') clean[k] = v;
     else if (typeof b === 'boolean' && typeof v === 'boolean') clean[k] = v;
-    else if (
-      Array.isArray(b) &&
-      b.length <= 16 &&
-      Array.isArray(v) &&
-      v.length === b.length &&
-      v.every((x) => Number.isFinite(x))
-    )
+    else if (Array.isArray(b) && b.length <= 16 && Array.isArray(v) && v.length === b.length && v.every((x) => Number.isFinite(x)))
       clean[k] = v;
   }
   return [clean, source === '本地图片' ? '' : source];
 }
 function shareUrl(l) {
-  return (
-    location.href.split('#')[0] +
-    '#' +
-    (l.ch ? l.id : 'start') +
-    '?' +
-    encodeURIComponent(JSON.stringify(sharePayload(l)))
-  );
+  return location.href.split('#')[0] + '#' + (l.ch ? l.id : 'start') + '?' + encodeURIComponent(JSON.stringify(sharePayload(l)));
 }
 function share(l) {
   copy(shareUrl(l));
@@ -91,18 +79,25 @@ function share(l) {
 function jump() {
   const [rawId, encoded] = location.hash.slice(1).split('?');
   if (!rawId) return;
-  const id = rawId.split('/')[0];
+  const hashId = rawId.split('/')[0];
+  const redirects = { 's3-3': 's3-1', 'fs3-3': 'fs3-1', 's4-4': 's4-3', 'fs4-4': 'fs4-3' };
+  const id = redirects[hashId] || hashId;
   let l = lessons.find((l) => l.id === (id === 'start' ? 's0-1' : id) || 'f' + l.id === id);
-  if (l && encoded)
+  if (hashId === 's4-4' || hashId === 'fs4-4') {
+    l.state.view = 'CV 与 LCV 区域拟合';
+    render(l);
+  }
+  if (l && encoded && id === hashId)
     try {
       let [obj, src] = JSON.parse(decodeURIComponent(encoded)),
         v = l.init();
+      const pastLabels = { 因果链剖析: '单图分析', 单算法解剖: '单个滤波器', '1D 剖面解剖': '1D 灰度剖面', '2D 三层联动': '2D 边缘与邻域' };
+      if (Object.hasOwn(pastLabels, obj.view)) obj.view = pastLabels[obj.view];
       for (let k of Object.keys(v)) {
         let c = l.controls.find((c) => c.key === k);
         if (c?.opts) {
           if (c.opts.includes(obj[k])) v[k] = obj[k];
-        } else if (typeof v[k] === 'number' && Number.isFinite(obj[k]))
-          v[k] = clamp(obj[k], c?.min ?? -999, c?.max ?? 999);
+        } else if (typeof v[k] === 'number' && Number.isFinite(obj[k])) v[k] = clamp(obj[k], c?.min ?? -999, c?.max ?? 999);
         else if (typeof v[k] === 'string' && typeof obj[k] === 'string') v[k] = obj[k];
         else if (
           Array.isArray(v[k]) &&
@@ -121,6 +116,10 @@ function jump() {
     }
   const target = document.getElementById(id);
   if (target?.tagName === 'DETAILS') target.open = true;
+  if (target?.closest('article:not([data-stars="3"])') && document.body.classList.contains('core-mode')) {
+    setCoreMode(false);
+    toast('已显示全部章节，方便查看这条链接');
+  }
   target?.scrollIntoView();
 }
 async function download(l, type) {
@@ -132,9 +131,7 @@ async function download(l, type) {
     if (!nodes.length) continue;
     let col = (w - 36) / nodes.length;
     let widths = child.classList.contains('wave') ? [359, 102, 503] : nodes.map(() => col);
-    let heights = nodes.map((n) =>
-      min(460, (widths[nodes.indexOf(n)] * n.viewBox.baseVal.height) / n.viewBox.baseVal.width),
-    );
+    let heights = nodes.map((n) => min(460, (widths[nodes.indexOf(n)] * n.viewBox.baseVal.height) / n.viewBox.baseVal.width));
     nodes.forEach((n, i) => {
       let v = n.cloneNode(true);
       $$('[data-hit]', v).forEach((e) => e.remove());
@@ -146,10 +143,7 @@ async function download(l, type) {
     });
     y += max(...heights) + 18;
   }
-  const summary = $$('.readout > span', l.el).map((e) => [
-    e.textContent,
-    e.firstElementChild?.style?.color || e.style?.color || ink,
-  ]);
+  const summary = $$('.readout > span', l.el).map((e) => [e.textContent, e.firstElementChild?.style?.color || e.style?.color || ink]);
   let offset = 24;
   for (let [t, col] of summary) {
     let len = [...t].reduce((n, c) => n + (c.charCodeAt(0) < 128 ? 9 : 16), 22);
@@ -230,16 +224,11 @@ function openGallery() {
   };
 }
 function search() {
-  modal(
-    '搜索全书',
-    `<input type="search" placeholder="输入关键词，如卷积、Otsu、振铃、HOG" aria-label="关键词"><div id="found"></div>`,
-  );
+  modal('搜索全书', `<input type="search" placeholder="输入关键词，如卷积、Otsu、振铃、HOG" aria-label="关键词"><div id="found"></div>`);
   let input = $('input', body);
   input.oninput = () => {
     let q = input.value.toLowerCase().trim();
-    const matchedTerms = Object.entries(gloss).filter(
-      ([t, [, cat, info]]) => q && (t + ' ' + cat + ' ' + info).toLowerCase().includes(q),
-    );
+    const matchedTerms = Object.entries(gloss).filter(([t, [, cat, info]]) => q && (t + ' ' + cat + ' ' + info).toLowerCase().includes(q));
     $('#found').innerHTML =
       (matchedTerms.length
         ? '<div class="foundgroup">术语词典</div>' +
@@ -262,7 +251,8 @@ function search() {
                 l.guide,
                 l.symbols,
                 (l.pitfalls || []).join(' '),
-                chapters[l.ch - 1][0],
+                chapters[l.ch - 1].join(' '),
+                l.rawId.replace('-', '.'),
                 ...l.controls.map((c) => c.label + ' ' + (c.opts || '')),
               ]
                 .join(' ')
@@ -271,7 +261,7 @@ function search() {
           )
           .map(
             (l) =>
-              `<a href="#${l.id}" class="foundsec"><span>${l.collapsed ? '拓展　' : `${l.ch}.${l.no}　`}${l.title}</span>${starBadge(l)}</a>`,
+              `<a href="#${l.id}" class="foundsec"><span>${l.collapsed ? '拓展　' : `${l.ch}.${l.no}　`}${l.title}</span>${starsHtml(l.stars)}</a>`,
           )
           .join('') || '<p>没有找到相关内容。</p>';
   };
@@ -313,22 +303,26 @@ function openDict() {
 }
 function openFormulas() {
   const keyRules = [
-    ['分辨率结论', '保持 M×N 不变减 L → 假轮廓；保持 L 不变减 M×N → 棋盘状效果；细节越多只需较少灰度级。'],
-    ['坐标系与邻接', 'x 向下为行、y 向右为列；位置相邻 + 灰度满足相似性准则 V 才叫邻接；D₈ ≤ Dₑ ≤ D₄。'],
-    ['空域与频域对应', '频域低通 ↔ 空域平滑，频域高通 ↔ 空域锐化；频域越窄 ↔ 空域越宽（图像越模糊）。'],
-    ['三大低通截止点', 'D = D₀ 时：BLPF = 0.5（与阶数 n 无关），GLPF ≈ 0.607；连续高斯低通无振铃，理想低通振铃明显。'],
-    ['增强 vs 复原', '目的均为改善图像质量；增强是主观过程不考虑退化模型，复原是客观过程按退化模型求原始图像最优估值。'],
-    ['CNN 权重规律', '单核尺寸 K×K×C_in，共 C_out 个核，参数量 K² · C_in · C_out（不计偏置）；池化无参数量；保持尺寸 P = (K−1)/2。'],
+    ['分辨率结论', '保持 M×N 不变减少灰度级 L 会出现假轮廓；保持 L 不变减少 M×N 会出现棋盘状效果。'],
+    ['坐标系与邻接', 'x 向下表示行号，y 向右表示列号；位置相邻且灰度满足准则 V 才构成邻接；三种距离恒满足 D₈ ≤ Dₑ ≤ D₄。'],
+    ['空域与频域对应', '频域低通对应空域平滑，频域高通对应空域锐化；频域通带越窄，对应空域模板越宽，图像越模糊。'],
+    ['三种低通的截止点', '在 D = D₀ 处，巴特沃思低通恒为 0.5（与阶数 n 无关），高斯低通约为 0.607；理想低通有明显振铃，连续高斯低通无振铃。'],
+    ['图像压缩', '编码冗余、像素间冗余和心理视觉冗余是压缩的依据；编码效率 η = H / R，压缩比 C = b₁ / b₂。'],
+    ['增强与复原', '两者都以改善图像质量为目标；增强偏重主观视觉效果，复原则根据退化模型求原图的客观估计。'],
+    [
+      'CNN 参数量规律',
+      '单枚卷积核尺寸为 K × K × C_in，C_out 枚核的总权重数为 K² · C_in · C_out（不计偏置）；池化层无权重；卷积核边长为奇数且步长为 1 时取 P = (K − 1)/2 可保持输出尺寸不变。',
+    ],
   ];
   const items = lessons
     .filter((l) => l.ch && !l.collapsed && l.formula)
     .map(
       (l) =>
-        `<div class="fcard"><div class="ftop"><a href="#${l.id}"><b>${l.ch}.${l.no} ${l.title}</b> ${starBadge(l)}</a><button class="icon" data-copy="${l.id}" title="复制 LaTeX">${icon('copy')}LaTeX</button></div><div class="fmath">${katex.renderToString(l.formula, { displayMode: true, throwOnError: false })}</div></div>`,
+        `<div class="fcard"><div class="ftop"><a href="#${l.id}"><b>${l.ch}.${l.no} ${l.title}</b></a><button class="icon" data-copy="${l.id}" title="复制 LaTeX">${icon('copy')}LaTeX</button></div><div class="fmath">${katex.renderToString(l.formula, { displayMode: true, throwOnError: false })}</div></div>`,
     )
     .join('');
   modal(
-    '核心公式与结论速查',
+    '公式速查',
     `<div class="rulegrid">${keyRules.map(([k, v]) => `<div class="rulecard"><b>${k}</b><div>${subHtml(v)}</div></div>`).join('')}</div><div class="flist">${items}</div>`,
   );
   decorate(body);
@@ -348,7 +342,7 @@ function syncDone(done) {
   $$('[data-done]').forEach((b) => {
     const ok = done.has(b.dataset.done);
     b.setAttribute('aria-pressed', ok);
-    b.textContent = ok ? '✓ 已掌握' : '标为已懂';
+    b.textContent = ok ? '✓ 已读' : '标为已读';
   });
   $$('.sublist a').forEach((a) => a.classList.toggle('done', done.has(a.hash.slice(1))));
 }
@@ -357,15 +351,32 @@ function updateNav() {
   i = max(0, i);
   let links = [$('#toc > a'), ...$$('#toc .chhead > a')];
   const cur = $$('article')
-    .filter((a) => a.getBoundingClientRect().top <= 135)
+    .filter((a) => a.offsetHeight && a.getBoundingClientRect().top <= 135)
     .at(-1)?.id;
   $$('.sublist a').forEach((a) => a.classList.toggle('here', a.hash === '#' + cur));
   links.forEach((a, j) => a?.classList.toggle('current', i === j));
   $$('#toc .chhead').forEach((h, j) => h.classList.toggle('current', i === j + 1));
-  $('#crumb').textContent = i ? `0${i}　${chapters[i - 1][0]}` : '全书导读';
+  $('#crumb').textContent = i ? `${chapterNumber(i)}　${chapters[i - 1][0]}` : '全书导读';
   $('#totop').hidden = scrollY < 480;
   let r = links[i]?.getBoundingClientRect();
   if (r && (r.bottom > innerHeight || r.top < 0)) $('#side').scrollTop += r.top - innerHeight / 2;
+}
+function setCoreMode(on) {
+  const btn = $('#coreonly');
+  document.body.classList.toggle('core-mode', on);
+  btn.setAttribute('aria-pressed', String(on));
+  btn.firstElementChild.textContent = on ? '正在看 ★★★ · 显示全部' : '只看核心重点（★★★）';
+  // The TOC remains collapsible in both views.
+  $$('#toc .chexp').forEach((button) => {
+    const sub = $(`.sublist[data-sub="${button.dataset.ch}"]`);
+    if (on) sub.dataset.beforeFilter = sub.classList.contains('open');
+    const open = on || sub.dataset.beforeFilter === 'true';
+    sub.classList.toggle('open', open);
+    button.setAttribute('aria-expanded', String(open));
+    button.textContent = open ? '▾' : '▸';
+  });
+  fitEquations();
+  updateNav();
 }
 async function init() {
   await initImages();
@@ -374,8 +385,15 @@ async function init() {
   const done = loadDone();
   syncDone(done);
   $('#coreonly').onclick = () => {
-    const on = document.body.classList.toggle('core-mode');
-    $('#coreonly').setAttribute('aria-pressed', on);
+    const on = !document.body.classList.contains('core-mode');
+    const here = $$('article, .chapter')
+      .filter((e) => e.offsetHeight && e.getBoundingClientRect().top <= 135)
+      .at(-1);
+    const top = here?.getBoundingClientRect().top;
+    setCoreMode(on);
+    if (here?.offsetHeight) window.scrollBy(0, here.getBoundingClientRect().top - top);
+    else here?.closest('.chapter')?.scrollIntoView();
+    updateNav();
   };
   $('#dict').onclick = openDict;
   $('#formulas').onclick = openFormulas;
@@ -464,6 +482,11 @@ async function init() {
   };
   window.onkeydown = (e) => {
     if (e.key === 'Escape') {
+      if (dialog.open) {
+        e.preventDefault();
+        dialog.close();
+        return;
+      }
       closeFocus();
       closePopover();
       $('#shade').click();
@@ -478,7 +501,7 @@ async function init() {
     const rmap = $('#roadmap-svg');
     if (rmap) rmap.innerHTML = knowledgeMapSvg();
     for (let l of lessons) if (l.formula) $('#' + l.id + ' .math').innerHTML = mathMarkup(l);
-    for (let l of lessons) if (l.overview || l.ch === 9 || l.rawId === '4-1') render(l);
+    for (let l of lessons) if (l.overview || l.ch === 9 || ['4-1', '1-4', '10-3', '8-3', '7-4'].includes(l.rawId)) render(l);
     fitEquations();
   });
   window.addEventListener('resize', fitEquations);
